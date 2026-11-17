@@ -26,7 +26,8 @@
 #define ROTATION_HAND_SPIN 0
 #endif
 
-/** 1: play the animations on their own when the rotor spins up (anim/autoshow.h). */
+/** 1: play the animations on their own when the rotor spins up (anim/autoshow.h).
+ * Ignored (off) while ROTATION_HAND_SPIN is 1. */
 #ifndef AUTOSHOW_AT_BOOT
 #define AUTOSHOW_AT_BOOT 1
 #endif

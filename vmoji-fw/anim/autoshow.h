@@ -5,7 +5,9 @@
 // consecutive revolutions with a steady, plausible period (or AUTOSHOW_LOCK_MS
 // of them, for a slow rotor) it asks for pov mode and the playlist. When the
 // pulses stop for a few periods (AUTOSHOW_STOP_PERIODS, at least
-// AUTOSHOW_STOP_MIN_US) it asks to go back to static mode, and waits again.
+// AUTOSHOW_STOP_MIN_US), or two turns in a row are slower than the display
+// works at (ROT_EST_MAX_PERIOD_US), it asks to go back to static mode, and
+// waits again.
 //
 // Any display command from a host turns auto-show off (the host is in
 // control), until `A auto` turns it back on. It never reacts to sim mode's
@@ -47,6 +49,7 @@ typedef struct {
     uint8_t steady;
     uint32_t steady_us;      /* time spanned by the steady periods */
     uint32_t good_period_us; /* last plausible period: sets the stop window */
+    uint8_t slow_gaps;       /* turns in a row slower than ROT_EST_MAX_PERIOD_US */
 } Autoshow;
 
 void autoshow_init(Autoshow *a, bool enabled);

@@ -83,8 +83,9 @@ void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)
 uint32_t rotation_estimator_loss_timeout_us(const RotationEstimator *e)
 {
     if (!e->seeded) {
-        /* No period measured yet: wait as long as the slowest accepted turn. */
-        return ROT_EST_MAX_PERIOD_US;
+        /* No period measured yet: wait for the slowest accepted turn, with a
+         * quarter of margin so a jittery turn at the floor isn't lost. */
+        return ROT_EST_MAX_PERIOD_US + ROT_EST_MAX_PERIOD_US / 4u;
     }
     uint64_t t = (uint64_t)e->period_us * ROT_EST_LOSS_PERIODS;
     return t < ROT_EST_LOSS_MIN_US ? ROT_EST_LOSS_MIN_US : (uint32_t)t;

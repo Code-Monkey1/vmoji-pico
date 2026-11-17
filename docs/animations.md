@@ -37,8 +37,8 @@ Build and flash the firmware as usual ([Firmware](firmware.md)). The files liste
 
 On the display:
 
-- **Spin the rotor.** After a dozen steady revolutions (or two seconds of steady spinning, for
-  a slow rotor) the board switches to pov mode and
+- **Spin the rotor.** After `AUTOSHOW_LOCK_REVS` steady revolutions (or `AUTOSHOW_LOCK_MS` of
+  steady spinning, for a slow rotor) the board switches to pov mode and
   plays the playlist: each animation for about `ANIM_PLAYLIST_SLOT_MS` (15 s, in whole loops,
   `MAGIC_FLAGS.h`), then the next. The test patterns (`calib`, `rings`) are marked *manual*
   and only play on request. It works from 60 RPM up (`ROT_EST_MAX_PERIOD_US`), though it only

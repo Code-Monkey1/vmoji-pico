@@ -9,6 +9,7 @@ static void forget_spin(Autoshow *a)
     a->steady = 0;
     a->steady_us = 0;
     a->good_period_us = 0;
+    a->slow_gaps = 0;
 }
 
 void autoshow_init(Autoshow *a, bool enabled)
@@ -60,6 +61,15 @@ static void note_edge(Autoshow *a, const RotationSnapshot *rot)
         if (plausible(period)) {
             a->good_period_us = period;
         }
+        /* Turns slower than the display works at (ROT_EST_MAX_PERIOD_US):
+         * one is a missed pulse, two in a row a rotor coasting to a stop. */
+        if (period > ROT_EST_MAX_PERIOD_US) {
+            if (a->slow_gaps < 0xFFu) {
+                a->slow_gaps++;
+            }
+        } else {
+            a->slow_gaps = 0;
+        }
     } else {
         /* First edge, or edges were missed: start counting afresh. */
         a->steady = 0;
@@ -101,7 +111,8 @@ AutoshowAction autoshow_update(Autoshow *a, const RotationSnapshot *rot, uint32_
     }
 
     /* SHOWING */
-    if (a->have_edge && (uint32_t)(now_us - a->last_edge_us) > stop_after_us(a)) {
+    if ((a->have_edge && (uint32_t)(now_us - a->last_edge_us) > stop_after_us(a)) ||
+        a->slow_gaps >= 2u) {
         a->state = AUTOSHOW_WAITING;
         forget_spin(a);
         return AUTOSHOW_STOP;

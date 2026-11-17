@@ -171,6 +171,11 @@ static void test_slow_rotor(void)
     TEST_CHECK_EQ_INT(pulse(&a, 1000000u), AUTOSHOW_NONE);
     /* ...but 3 periods of silence do. */
     TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, g_now + 3000001u), AUTOSHOW_STOP);
+    /* A rotor coasting below 60 RPM, still pulsing: two slow turns in a row stop it. */
+    g_now += 3000001u;
+    TEST_CHECK(pulses_until_start(&a, 1000000u, 40) > 0);
+    TEST_CHECK_EQ_INT(pulse(&a, 1500000u), AUTOSHOW_NONE);
+    TEST_CHECK_EQ_INT(pulse(&a, 1500000u), AUTOSHOW_STOP);
     /* At 2000 RPM the turn count wins (12 turns in 0.36 s). */
     reset();
     autoshow_init(&a, true);

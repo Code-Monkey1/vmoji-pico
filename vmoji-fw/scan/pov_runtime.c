@@ -212,7 +212,9 @@ void pov_runtime_init(void)
     pov_service_init(&g_svc, &g_plat);
     load_animations();
     pov_service_set_clips(&g_svc, g_clips, g_clip_count);
-    autoshow_init(&g_autoshow, AUTOSHOW_AT_BOOT != 0);
+    /* Never in a hand-spin bring-up build: a steady pencil rhythm would
+     * otherwise start the show and switch modes under the bring-up steps. */
+    autoshow_init(&g_autoshow, AUTOSHOW_AT_BOOT != 0 && ROTATION_HAND_SPIN == 0);
     g_core1_period_us = ROTATION_SIM_PERIOD_US;
     g_core1_stop = true;
     g_display_active = false;

@@ -54,7 +54,8 @@ Hand pulses are irregular, which the production firmware treats as noise: it ign
 more than a quarter off the previous ones unless three in a row agree (see
 [`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). For this section build with
 `ROTATION_HAND_SPIN` set to 1 (in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), or
-`-DROTATION_HAND_SPIN=1`), and set it back to 0 before spinning the rotor for real.
+`-DROTATION_HAND_SPIN=1`), and set it back to 0 before spinning the rotor for real. Auto-show
+stays off in that build, so the pulses never switch the mode on their own.
 Send the commands first, then open the dashboard: two programs reading one port take bytes from
 each other, and the mode stays set when `send` exits.
 
@@ -69,7 +70,7 @@ each other, and the mode stays set when `send` exits.
    - a pause of more than `ROT_EST_LOSS_PERIODS` periods (at least `ROT_EST_LOSS_MIN_US`)
      drops sync, so an uneven rhythm makes `SYNC OK` flicker and the display blank between
      pulses;
-   - gaps longer than `ROT_EST_MAX_PERIOD_US` (one second: 60 RPM) don't count towards the
+   - gaps longer than `ROT_EST_MAX_PERIOD_US` (the 60 RPM floor) don't count towards the
      speed, so it stays at its starting value, `ROTATION_SIM_RPM`. The readout flashes that
      number between "no sync" warnings, and the plot draws it. **It is not a measurement.**
 

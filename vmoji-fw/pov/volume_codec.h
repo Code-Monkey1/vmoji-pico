@@ -25,7 +25,6 @@ extern "C" {
 #define CODEC_SUM8_(a, b, c, d, e, f, g, h) ((a) + (b) + (c) + (d) + (e) + (f) + (g) + (h))
 #define CODEC_SUM8(...) CODEC_SUM8_(__VA_ARGS__)
 #define CODEC_WEIGHT_SUM CODEC_SUM8(VMOJI_COL_WEIGHTS)
-_Static_assert(NB_COL == 8, "VMOJI_COL_WEIGHTS lists 8 columns");
 #define CODEC_STEPS_PER_REV (ANGULAR_SLICES * CODEC_WEIGHT_SUM)
 
 typedef struct {

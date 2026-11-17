@@ -159,7 +159,8 @@ int main(void)
     TEST_CHECK_EQ_U32(rotation_estimator_loss_timeout_us(&floor60), 3000000u);
     RotationEstimator quick;
     rotation_estimator_init(&quick, ROTATION_SIM_PERIOD_US);
-    TEST_CHECK_EQ_U32(rotation_estimator_loss_timeout_us(&quick), ROT_EST_MAX_PERIOD_US);
+    TEST_CHECK_EQ_U32(rotation_estimator_loss_timeout_us(&quick),
+                      ROT_EST_MAX_PERIOD_US + ROT_EST_MAX_PERIOD_US / 4u);
     rotation_estimator_note_edge(&quick, 1000000ull);
     rotation_estimator_note_edge(&quick, 1000000ull + 10000ull); /* 6000 RPM */
     TEST_CHECK_EQ_U32(rotation_estimator_loss_timeout_us(&quick), ROT_EST_LOSS_MIN_US);

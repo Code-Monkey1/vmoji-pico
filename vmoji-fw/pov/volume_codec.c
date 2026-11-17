@@ -7,6 +7,8 @@
 /* Relative on-time per column index 0..7 (must sum to CODEC_WEIGHT_SUM). Tuned
  * in MAGIC_FLAGS.h (VMOJI_COL_WEIGHTS). */
 static const uint8_t kColWeight[NB_COL] = {VMOJI_COL_WEIGHTS};
+/* Here, not in the header: C++ (which may include it) spells this differently. */
+_Static_assert(NB_COL == 8, "VMOJI_COL_WEIGHTS lists 8 columns");
 
 static uint32_t col_bit[NB_COL];
 static uint32_t row_bit[NB_ROW];
