@@ -1,4 +1,9 @@
 ;
+; NOT BUILT any more: kept for reference, delete it at will (git rm).
+; Relative per-step delays drifted over a revolution; pio_scan.c now paces
+; each step against absolute time from the index edge (see scan_timing.h).
+;
+;
 ; Cycle-accurate step delay for the POV scanner.
 ;
 ; Matrix GPIOs are not a contiguous bank, so this SM does not drive pins.

@@ -17,10 +17,12 @@ static void fake_blank(void)
     g_st->blank_count++;
 }
 
-static void fake_signal_start(uint32_t period_us, const VolumeScanlist *list)
+static void fake_signal_start(uint32_t period_us, uint32_t edge_us,
+                              const VolumeScanlist *list)
 {
     g_st->start_count++;
     g_st->last_period_us = period_us;
+    g_st->last_edge_us = edge_us;
     g_st->last_list = list;
 }
 

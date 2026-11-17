@@ -1,8 +1,11 @@
-// Matrix scanner: parallel GPIO masks paced by a PIO delay SM.
+// Matrix scanner: parallel GPIO masks paced against the microsecond timer.
 //
 // Pin map is non-contiguous, so masks are applied with gpio_put_masked (one
-// SIO write to the relevant bits). PIO provides cycle-accurate dwell; DMA can
-// prime the delay FIFO for a revolution.
+// SIO write to the relevant bits). Each step starts at an absolute time
+// computed from the index edge (scan_timing.h), so timing errors never
+// accumulate across a revolution. (The file keeps its name from when a PIO
+// state machine paced each step with a relative delay; that drifted, see
+// scan_timing.h. pio_scan.pio is no longer built.)
 
 #ifndef VMOJI_PIO_SCAN_H
 #define VMOJI_PIO_SCAN_H
@@ -27,11 +30,13 @@ void pio_scan_dma_copy(void *dst, const void *src, size_t bytes);
 
 /**
  * Display one revolution of pre-baked steps.
- * period_us is the measured (or simulated) revolution time.
+ * period_us is the measured (or simulated) revolution time; edge_us is the
+ * index edge that starts it (low 32 bits of time_us_64, RotationSnapshot).
+ * Steps already in the past when this is called are skipped.
  * abort_check is polled between steps; may be NULL.
  * Returns false if aborted early.
  */
-bool pio_scan_run_rev(const VolumeScanlist *list, uint32_t period_us,
+bool pio_scan_run_rev(const VolumeScanlist *list, uint32_t period_us, uint32_t edge_us,
                       bool (*abort_check)(void));
 
 /**

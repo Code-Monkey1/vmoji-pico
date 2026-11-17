@@ -43,7 +43,8 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
    mount.
 4. Optional, with a logic analyzer on a column GPIO: blank, settle
    (`MATRIX_BLANK_SETTLE_US`), then lit dwell, repeating once per mux step. A step lasts
-   one turn divided by the steps per turn (`CODEC_WEIGHT_SUM` × `ANGULAR_SLICES`).
+   one turn divided by the steps per turn (`CODEC_WEIGHT_SUM` × `ANGULAR_SLICES`), to within
+   a microsecond, and the steps of one turn add up to the turn exactly.
 
 ## 3. Real IR sync
 

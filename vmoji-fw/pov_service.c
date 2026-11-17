@@ -111,10 +111,6 @@ void pov_service_service(PovService *svc)
         svc->plat->sync_service();
     }
 
-    if (svc->rebake_needed) {
-        bake_active_content(svc);
-    }
-
     /* IR timeout: must blank even when no new edge arrives. */
     if (svc->mode == APP_MODE_POV && svc->plat->sync_take_lost &&
         svc->plat->sync_take_lost()) {
@@ -122,17 +118,23 @@ void pov_service_service(PovService *svc)
         return;
     }
 
+    /* Start the revolution before baking: a bake takes a while, and every
+     * microsecond of delay here is steps core 1 has to skip (it schedules from
+     * the edge time). The new bake shows from the next revolution. */
     RotationSnapshot snap;
-    if (!svc->plat->sync_take_rev(&snap)) {
-        return;
+    if (svc->plat->sync_take_rev(&snap)) {
+        svc->core_stop = false;
+        svc->display_active = true;
+        svc->busy_slot = svc->display_list;
+        svc->scan_busy = true;
+        svc->plat->signal_start(snap.period_us, snap.edge_us,
+                                &svc->lists[svc->display_list]);
+        svc->plat->note_scan();
     }
 
-    svc->core_stop = false;
-    svc->display_active = true;
-    svc->busy_slot = svc->display_list;
-    svc->scan_busy = true;
-    svc->plat->signal_start(snap.period_us, &svc->lists[svc->display_list]);
-    svc->plat->note_scan();
+    if (svc->rebake_needed) {
+        bake_active_content(svc);
+    }
 }
 
 RotationSnapshot pov_service_rotation(const PovService *svc)

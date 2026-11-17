@@ -48,11 +48,14 @@ blends the slices into one solid image.
 Outer columns sweep a longer path than inner ones, so they are lit longer to look equally
 bright. The codec turns each slice into a fixed number of equal-length *mux steps* and gives
 outer columns more of them ([`volume_codec.h`](../vmoji-fw/volume_codec.h)). Every step lasts
-the same time, so the scanner only has to know the step length:
+the same time, so the scanner only has to know when each step starts:
 
 ```
-step time = revolution period / steps per revolution
+step i starts at  index edge time + i × revolution period / steps per revolution
 ```
+
+Each start is computed from the index edge, not by adding step lengths, so rounding and loop
+overhead never add up over a turn ([`scan_timing.h`](../vmoji-fw/scan_timing.h)).
 
 ## Firmware
 
@@ -61,8 +64,8 @@ step time = revolution period / steps per revolution
 | Mode | What it shows | Who scans the matrix |
 |------|---------------|----------------------|
 | `static` (boot default) | Flat 8×8 content: glyphs, scores, the pixel walk | Core 0, row by row |
-| `pov` | 3D volumes, synchronised to the IR index | Core 1, paced by PIO |
-| `sim` | Same as `pov`, with a simulated index at a fixed rate (`ROTATION_SIM_RPM`) | Core 1, paced by PIO |
+| `pov` | 3D volumes and animations, synchronised to the IR index | Core 1, timer-paced |
+| `sim` | Same as `pov`, with a simulated index at a fixed rate (`ROTATION_SIM_RPM`) | Core 1, timer-paced |
 
 Switch modes with the `M` command ([Commands](commands.md)). On power-up the board loops a
 *boot demo*, a pixel walk that shows it is alive, until a host takes over the display.
@@ -78,8 +81,10 @@ Switch modes with the `M` command ([Commands](commands.md)). On power-up the boa
 5. kick the watchdog.
 
 **Core 1** only scans in pov/sim mode. It waits for core 0 to signal a new turn, then plays
-that turn's list of GPIO masks. A PIO state machine paces each step to the cycle, so
-command handling on core 0 can't disturb the timing.
+that turn's list of GPIO masks, each at its scheduled time on the microsecond timer. The
+schedule starts from the index edge's timestamp, captured in the interrupt, so neither
+command handling nor a bake on core 0 can shift the image: if core 1 hears about a turn late,
+it skips the steps already past.
 
 ### The POV pipeline
 
@@ -87,8 +92,8 @@ command handling on core 0 can't disturb the timing.
 flowchart LR
     vol["Volume<br/>(angle, column, height)"] -->|bake| steps["Scanlist<br/>GPIO masks for one turn"]
     steps -->|"FIFO + DMA"| core1[Core 1]
-    core1 -->|"PIO-paced writes"| leds[LED matrix]
-    ir[IR index] --> est[Rotation estimator] -->|period| core1
+    core1 -->|"timed writes"| leds[LED matrix]
+    ir[IR index] --> est[Rotation estimator] -->|"period, edge time"| core1
 ```
 
 - **Volume** ([`volume.h`](../vmoji-fw/volume.h)): the content, as on/off voxels per slice.
@@ -96,8 +101,8 @@ flowchart LR
   current one. Built-in volumes live in `volumes_builtin.c`.
 - **Bake** ([`volume_codec.h`](../vmoji-fw/volume_codec.h)): converts a volume into the list
   of GPIO masks for one turn.
-- **Scan** ([`pio_scan.h`](../vmoji-fw/pio_scan.h)): applies the masks with the step length
-  derived from the measured period.
+- **Scan** ([`pio_scan.h`](../vmoji-fw/pio_scan.h)): applies the masks on a schedule derived
+  from the index edge and the measured period.
 - **Rotation** ([`rotation_sync.h`](../vmoji-fw/rotation_sync.h)): the IR edge interrupt,
   a debounce that ignores contact noise ([`ir_debounce.h`](../vmoji-fw/ir_debounce.h)), and a
   smoothed period estimate ([`rotation_estimator.h`](../vmoji-fw/rotation_estimator.h)). With

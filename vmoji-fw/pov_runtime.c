@@ -15,6 +15,7 @@
 
 static PovService g_svc;
 static volatile uint32_t g_core1_period_us = ROTATION_SIM_PERIOD_US;
+static volatile uint32_t g_core1_edge_us;
 static volatile const VolumeScanlist *g_core1_list_ptr;
 static volatile bool g_core1_stop = true;
 static volatile bool g_display_active;
@@ -48,10 +49,11 @@ static void plat_blank(void)
     pio_scan_blank();
 }
 
-static void plat_signal_start(uint32_t period_us, const VolumeScanlist *list)
+static void plat_signal_start(uint32_t period_us, uint32_t edge_us, const VolumeScanlist *list)
 {
     g_core1_stop = false;
     g_core1_period_us = period_us;
+    g_core1_edge_us = edge_us;
     g_core1_list_ptr = list;
     __dmb();
     fifo_try_push(CORE1_CMD_START);
@@ -142,6 +144,7 @@ static void core1_entry(void)
         }
 
         uint32_t period_us = g_core1_period_us;
+        uint32_t edge_us = g_core1_edge_us;
         const VolumeScanlist *list = (const VolumeScanlist *)g_core1_list_ptr;
         if (list == NULL || period_us == 0) {
             pov_service_release_scan(&g_svc);
@@ -149,7 +152,7 @@ static void core1_entry(void)
         }
 
         g_display_active = true;
-        bool finished = pio_scan_run_rev(list, period_us, &core1_abort_check);
+        bool finished = pio_scan_run_rev(list, period_us, edge_us, &core1_abort_check);
         g_display_active = false;
         pov_service_release_scan(&g_svc);
 

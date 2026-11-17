@@ -20,6 +20,9 @@ typedef struct {
     uint16_t rpm;
     bool sync_ok;
     bool sim;
+    /** Time of the latest index edge: low 32 bits of the microsecond clock,
+     * captured in the interrupt. Core 1 schedules the revolution from it. */
+    uint32_t edge_us;
 } RotationSnapshot;
 
 void rotation_sync_init(void);

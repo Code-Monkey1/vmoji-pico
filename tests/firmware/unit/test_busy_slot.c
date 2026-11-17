@@ -35,8 +35,11 @@ int main(void)
     TEST_CHECK(pov_service_scan_busy(&svc));
     uint8_t busy = pov_service_busy_slot(&svc);
     uint8_t display = pov_service_display_list(&svc);
-    TEST_CHECK_EQ_U32(busy, display);
-    TEST_CHECK(st.last_list == pov_service_list(&svc, display));
+    /* Core 1 got the busy slot. set_mode asked for a rebake, which runs after
+     * the revolution has started (pov_service_service), so it went into the
+     * other slot and is what the next revolution shows. */
+    TEST_CHECK(st.last_list == pov_service_list(&svc, busy));
+    TEST_CHECK_EQ_U32(display, (uint8_t)(busy ^ 1u));
 
     /* Poison the busy slot; rebake must write the other slot. */
     VolumeScanlist poison;

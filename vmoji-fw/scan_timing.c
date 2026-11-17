@@ -1,35 +1,25 @@
 #include "scan_timing.h"
 
-uint32_t scan_timing_step_us(uint32_t period_us, uint32_t step_count)
+uint32_t scan_timing_step_start(uint32_t edge_us, uint32_t period_us, uint32_t i,
+                                uint32_t count)
 {
-    if (step_count == 0 || period_us == 0) {
-        return 1;
+    if (count == 0) {
+        return edge_us;
     }
-    uint32_t step_us = period_us / step_count;
-    return step_us == 0 ? 1u : step_us;
+    /* 64-bit product: i * period overflows 32 bits at long periods. */
+    return edge_us + (uint32_t)(((uint64_t)period_us * i) / count);
 }
 
-uint32_t scan_timing_lit_delay_cycles(uint32_t step_us, uint32_t settle_us,
-                                      uint32_t sys_hz)
+uint32_t scan_timing_first_step(uint32_t edge_us, uint32_t period_us, uint32_t count,
+                                uint32_t now_us)
 {
-    if (settle_us >= step_us) {
-        /* Settle ate the whole step; keep a minimal lit pulse. */
-        return 1u;
+    int32_t elapsed = (int32_t)(now_us - edge_us);
+    if (elapsed <= 0 || period_us == 0) {
+        return 0;
     }
-    return scan_timing_delay_cycles(step_us - settle_us, sys_hz);
-}
-
-uint32_t scan_timing_delay_cycles(uint32_t step_us, uint32_t sys_hz)
-{
-    if (step_us == 0) {
-        return 1u;
+    if ((uint32_t)elapsed >= period_us) {
+        return count;
     }
-    uint32_t delay_cycles =
-        (uint32_t)((uint64_t)step_us * (uint64_t)sys_hz / 1000000ull);
-    if (delay_cycles > 32u) {
-        delay_cycles -= 32u;
-    } else {
-        delay_cycles = 1u;
-    }
-    return delay_cycles;
+    /* The step in progress at now: step_start(i) <= now (to the microsecond). */
+    return (uint32_t)(((uint64_t)(uint32_t)elapsed * count) / period_us);
 }

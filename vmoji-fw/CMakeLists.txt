@@ -54,8 +54,6 @@ add_executable(vmoji
     pov_runtime.c
     )
 
-pico_generate_pio_header(vmoji ${CMAKE_CURRENT_LIST_DIR}/pio_scan.pio)
-
 # Warnings on, but only for our own translation units: the SDK and TinyUSB are
 # compiled into this same target and are not warning-clean, so a target-wide
 # flag would bury our own diagnostics in someone else's.
@@ -90,13 +88,13 @@ target_include_directories(vmoji PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/vmoji_gener
 # pull in common dependencies
 # hardware_adc drives the RP2040 on-die temperature sensor used by telemetry.
 # pico_unique_id reports the chip serial, which identifies a specific board.
-# pico_multicore / hardware_pio / dma / irq support the POV scanner core.
+# pico_multicore / dma / irq support the POV scanner core. (hardware_pio went
+# with the PIO step pacing: the scan is timer-paced now, see scan_timing.h.)
 target_link_libraries(vmoji
     pico_stdlib
     pico_multicore
     hardware_adc
     hardware_watchdog
-    hardware_pio
     hardware_dma
     hardware_irq
     pico_unique_id

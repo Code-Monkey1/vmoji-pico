@@ -6,7 +6,7 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
 ## Layout
 
 - `vmoji-fw/`: RP2040 firmware (C/C++, Pico SDK). Core 0 handles commands, telemetry, rotation
-  sync and volume bake, and scans the matrix in static mode. Core 1 runs the PIO-paced scan in
+  sync and volume bake, and scans the matrix in static mode. Core 1 runs the timer-paced scan in
   pov/sim mode. See `docs/firmware.md`.
 - `tests/firmware/`: host-side (PC) tests for the firmware logic, no SDK or board needed.
 - `tools/dashboard/`: PySide6 telemetry dashboard. See `docs/dashboard.md`.

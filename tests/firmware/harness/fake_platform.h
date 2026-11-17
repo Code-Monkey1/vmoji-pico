@@ -13,6 +13,7 @@ typedef struct {
     int stop_count;
     int note_scan_count;
     uint32_t last_period_us;
+    uint32_t last_edge_us;
     const VolumeScanlist *last_list;
 
     bool pending_rev;

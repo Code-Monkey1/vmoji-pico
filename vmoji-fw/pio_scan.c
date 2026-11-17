@@ -2,21 +2,15 @@
 
 #include "board_pins.h"
 #include "led-matrix.h"
-#include "pio_scan.pio.h"
 #include "scan_timing.h"
 
 #include <string.h>
 
-#include "hardware/clocks.h"
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
-#include "hardware/pio.h"
 #include "pico/stdlib.h"
 #include "pico/time.h"
 
-static PIO g_pio = pio0;
-static uint g_sm;
-static uint g_offset;
 static int g_dma_chan = -1;
 static uint32_t g_pin_mask;
 static uint32_t g_blank;
@@ -47,34 +41,19 @@ static void apply_mask(uint32_t word)
     gpio_put_masked(g_pin_mask, word);
 }
 
-static void pio_delay_cycles(uint32_t cycles)
+/* Spin until the 32-bit microsecond clock reaches `target_us`. Returns at once
+ * if it already has (a late step is shortened, never shifted). */
+static void wait_until_us(uint32_t target_us)
 {
-    if (cycles == 0) {
-        cycles = 1;
-    }
-    g_pio->fdebug = 1u << (PIO_FDEBUG_TXSTALL_LSB + g_sm);
-    pio_sm_put_blocking(g_pio, g_sm, cycles);
-    while (!(g_pio->fdebug & (1u << (PIO_FDEBUG_TXSTALL_LSB + g_sm)))) {
+    while (!scan_timing_reached(time_us_32(), target_us)) {
         tight_loop_contents();
     }
-    g_pio->fdebug = 1u << (PIO_FDEBUG_TXSTALL_LSB + g_sm);
 }
 
 void pio_scan_init(void)
 {
     matrix_pins_init();
     apply_mask(g_blank);
-
-    g_offset = pio_add_program(g_pio, &step_delay_program);
-    g_sm = pio_claim_unused_sm(g_pio, true);
-
-    pio_sm_config c = step_delay_program_get_default_config(g_offset);
-    sm_config_set_out_shift(&c, true, true, 32);
-    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
-    sm_config_set_clkdiv(&c, 1.0f);
-    pio_sm_init(g_pio, g_sm, g_offset, &c);
-    pio_sm_set_enabled(g_pio, g_sm, true);
-
     g_dma_chan = dma_claim_unused_channel(true);
 }
 
@@ -99,7 +78,7 @@ void pio_scan_dma_copy(void *dst, const void *src, size_t bytes)
     dma_channel_wait_for_finish_blocking(g_dma_chan);
 }
 
-bool pio_scan_run_rev(const VolumeScanlist *list, uint32_t period_us,
+bool pio_scan_run_rev(const VolumeScanlist *list, uint32_t period_us, uint32_t edge_us,
                       bool (*abort_check)(void))
 {
     if (list == NULL || period_us == 0) {
@@ -107,25 +86,29 @@ bool pio_scan_run_rev(const VolumeScanlist *list, uint32_t period_us,
     }
 
     const uint32_t count = CODEC_STEPS_PER_REV;
-    uint32_t step_us = scan_timing_step_us(period_us, count);
     const uint32_t settle_us = MATRIX_BLANK_SETTLE_US;
-    uint32_t delay_cycles =
-        scan_timing_lit_delay_cycles(step_us, settle_us, clock_get_hz(clk_sys));
 
     g_pin_mask = list->pin_mask;
     g_blank = list->blank;
 
-    for (uint32_t i = 0; i < count; i++) {
+    /* Every step is placed against the index edge (scan_timing.h), so neither
+     * a late start nor per-step overhead moves the image: a late start skips
+     * the steps already past, and overhead only trims a step's lit time. */
+    uint32_t i = scan_timing_first_step(edge_us, period_us, count, time_us_32());
+    for (; i < count; i++) {
         if (abort_check && abort_check()) {
             apply_mask(g_blank);
             return false;
         }
+        uint32_t start = scan_timing_step_start(edge_us, period_us, i, count);
+        uint32_t end = scan_timing_step_start(edge_us, period_us, i + 1u, count);
+        /* Blank for the settle time at the start of each step, as before, so
+         * the previous word cannot ghost into this one. If settle_us is longer
+         * than a step (over ~7000 RPM at 48 slices), steps go dark. */
         apply_mask(g_blank);
-        if (settle_us > 0) {
-            busy_wait_us_32(settle_us);
-        }
+        wait_until_us(start + settle_us);
         apply_mask(list->steps[i]);
-        pio_delay_cycles(delay_cycles);
+        wait_until_us(end);
     }
 
     apply_mask(g_blank);

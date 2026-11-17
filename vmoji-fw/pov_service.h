@@ -21,8 +21,12 @@ extern "C" {
 typedef struct {
     void (*copy)(void *dst, const void *src, size_t n);
     void (*blank)(void);
-    /** Publish a stable scanlist pointer for core1; must outlive the rev. */
-    void (*signal_start)(uint32_t period_us, const VolumeScanlist *list);
+    /**
+     * Publish a stable scanlist pointer for core1; must outlive the rev.
+     * edge_us is the index edge's timestamp (RotationSnapshot.edge_us): the
+     * scan is scheduled from it, not from when this call happens.
+     */
+    void (*signal_start)(uint32_t period_us, uint32_t edge_us, const VolumeScanlist *list);
     void (*signal_stop)(void);
     void (*note_scan)(void);
     void (*sync_reset)(void);

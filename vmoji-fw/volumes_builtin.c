@@ -4,12 +4,18 @@
 
 #include <string.h>
 
+/* Shapes are laid out in degrees so they keep their size at any ANGULAR_SLICES. */
+static int slice_at_deg(int deg)
+{
+    return deg * ANGULAR_SLICES / 360;
+}
+
 static void draw_wireframe_cube(VolumeFrame *frame)
 {
     volume_clear(frame);
     /* Cube faces at a few angles; edges along r and z. Spans z 1..6 of 0..7,
      * so it sits vertically centred. */
-    const int thetas[] = {0, 6, 12, 18};
+    const int thetas[] = {0, slice_at_deg(90), slice_at_deg(180), slice_at_deg(270)};
     for (unsigned t = 0; t < sizeof(thetas) / sizeof(thetas[0]); t++) {
         int theta = thetas[t];
         for (int z = 1; z <= 6; z++) {
@@ -34,11 +40,13 @@ static void draw_asymmetric_l(VolumeFrame *frame)
     /* Vertical stem near θ=0, only on the +radius side (orientation cue).
      * Upright means: foot along the bottom, lone marker voxel at the top. */
     for (int z = 1; z <= 6; z++) {
-        volume_set(frame, 0, geometry_radius_to_col_pos(3), z, true);
-        volume_set(frame, 1, geometry_radius_to_col_pos(3), z, true);
+        for (int theta = 0; theta < slice_at_deg(15); theta++) {
+            volume_set(frame, theta, geometry_radius_to_col_pos(3), z, true);
+        }
     }
-    /* Foot of the L along +θ at the bottom (z=1), still +radius only. */
-    for (int theta = 0; theta <= 5; theta++) {
+    /* Foot of the L along +θ at the bottom (z=1), still +radius only: a
+     * quarter turn long. */
+    for (int theta = 0; theta < slice_at_deg(90); theta++) {
         volume_set(frame, theta, geometry_radius_to_col_pos(3), 1, true);
         volume_set(frame, theta, geometry_radius_to_col_pos(2), 1, true);
     }

@@ -58,6 +58,8 @@ int main(void)
     fake_platform_push_edge(&st, 1000000ull);
     pov_service_service(&svc);
     TEST_CHECK(pov_service_display_active(&svc));
+    /* Core 1 schedules from the edge's own timestamp, not from "now". */
+    TEST_CHECK_EQ_U32(st.last_edge_us, 1000000u);
     pov_service_release_scan(&svc);
 
     fake_time_set(1000000ull + 60000ull);

@@ -76,5 +76,6 @@ RotationSnapshot rotation_estimator_snapshot(const RotationEstimator *e)
     s.rpm = rotation_estimator_rpm(e);
     s.sync_ok = e->sync_ok || e->sim;
     s.sim = e->sim;
+    s.edge_us = (uint32_t)e->last_edge_us;
     return s;
 }

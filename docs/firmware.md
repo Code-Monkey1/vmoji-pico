@@ -66,8 +66,8 @@ ctest --test-dir build-host-tests -R pov_service         # only tests matching a
 | Pins | `board_pins.h`, `led-matrix.h` | The single source of truth for GPIO assignments |
 | Static display | `matrix.c`, `boot_demo.c` | Row scan, glyphs, scores, boot animation |
 | POV content | `volume.c`, `volumes_builtin.c`, `geometry.h` | Voxels, built-in shapes, voxel → matrix mapping |
-| POV scan | `volume_codec.c`, `pio_scan.c`, `pio_scan.pio`, `scan_timing.c` | Bake, PIO-paced output, step timing |
-| POV control | `pov_service.c`, `pov_runtime.c`, `core1_cmd.h` | Core-0 state machine, multicore/PIO glue, core-1 commands |
+| POV scan | `volume_codec.c`, `pio_scan.c`, `scan_timing.c` | Bake, timer-paced output, the step schedule |
+| POV control | `pov_service.c`, `pov_runtime.c`, `core1_cmd.h` | Core-0 state machine, multicore glue, core-1 commands |
 | Rotation | `rotation_sync.c`, `rotation_estimator.c`, `ir_debounce.c` | IR index, period estimate, debounce |
 | Host link | `commands.c`, `uart_link.c`, `telemetry.cpp`, `telemetry_frame.h`, `telemetry_flags.h` | [Commands](commands.md), [Telemetry](telemetry.md) |
 

@@ -65,9 +65,12 @@ int main(void)
     const int foot_col = geometry_radius_to_col_pos(2);
     TEST_CHECK(frame.slice[0].voxel[0][marker_col]);
     TEST_CHECK(frame.slice[0].voxel[NB_ROW - 2][foot_col]);
-    TEST_CHECK(frame.slice[5].voxel[NB_ROW - 2][foot_col]);
+    /* The foot spans a quarter turn at any slice count, and stops there. */
+    const int foot_end = ANGULAR_SLICES / 4 - 1;
+    TEST_CHECK(frame.slice[foot_end].voxel[NB_ROW - 2][foot_col]);
+    TEST_CHECK(!frame.slice[foot_end + 1].voxel[NB_ROW - 2][foot_col]);
     for (int row = 0; row < NB_ROW / 2; row++) {
-        TEST_CHECK(!frame.slice[5].voxel[row][foot_col]);
+        TEST_CHECK(!frame.slice[foot_end].voxel[row][foot_col]);
     }
 
     volumes_builtin_draw(2, &frame);
