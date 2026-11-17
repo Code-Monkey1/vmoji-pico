@@ -9,7 +9,8 @@ trimesh, rtree or embree.
 
 A Blender export (voxelgen/blender/export_frames.py) is an .npz file with all
 the frames' triangles concatenated in ``tris`` (n, 3, 3), ``offsets`` (frames
-+ 1) delimiting each frame, and ``fps``.
++ 1) delimiting each frame, ``fps``, and ``fitted`` (1 when the export is
+already in display space, framed by a ``VoxelVolume`` empty).
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ class MeshSequence:
 
     frames: list[np.ndarray]  # each (n, 3, 3) float
     fps: float = 25.0
+    #: Already in scene space (a Blender export framed by VoxelVolume): don't refit.
+    fitted: bool = False
 
     def fit(self, radius: float = 0.95, half_height: float = 0.95,
             centre: bool = True) -> MeshSequence:
@@ -45,7 +48,7 @@ class MeshSequence:
         r = np.max(np.hypot(shifted[:, 0], shifted[:, 1]))
         h = np.max(np.abs(shifted[:, 2]))
         scale = min(radius / max(r, 1e-9), half_height / max(h, 1e-9))
-        return MeshSequence([(f + offset) * scale for f in self.frames], self.fps)
+        return MeshSequence([(f + offset) * scale for f in self.frames], self.fps, True)
 
 
 def winding_number(points: np.ndarray, tris: np.ndarray, chunk: int = 1024) -> np.ndarray:
@@ -142,7 +145,8 @@ def load_npz(path: Path | str) -> MeshSequence:
         tris = z["tris"].astype(float)
         offsets = z["offsets"]
         fps = float(z["fps"]) if "fps" in z else 25.0
+        fitted = bool(z["fitted"]) if "fitted" in z else False
     frames = [tris[offsets[i]:offsets[i + 1]] for i in range(len(offsets) - 1)]
     if not frames or any(len(f) == 0 for f in frames):
         raise ValueError(f"{path}: a frame has no triangles")
-    return MeshSequence(frames, fps)
+    return MeshSequence(frames, fps, fitted)

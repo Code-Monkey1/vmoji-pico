@@ -26,3 +26,7 @@ ignore = [
 [lint.per-file-ignores]
 # Blender's Python ships its own modules (bpy, mathutils) that are not importable here.
 "voxelgen/blender/*.py" = ["F401"]
+
+[lint.isort]
+# Same import order whether ruff runs from the repo root or from tools/voxelgen.
+known-first-party = ["voxelgen"]

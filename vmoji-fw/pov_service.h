@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "anim_player.h"
+#include "animation.h"
 #include "app_mode.h"
 #include "rotation_sync.h"
 #include "volume.h"
@@ -36,6 +38,8 @@ typedef struct {
     /** Edge-triggered: true once after IR lock timeout. */
     bool (*sync_take_lost)(void);
     RotationSnapshot (*sync_snapshot)(void);
+    /** Millisecond clock for animation timing; may be NULL (animations then freeze). */
+    uint32_t (*now_ms)(void);
 } PovPlatform;
 
 typedef struct {
@@ -49,6 +53,9 @@ typedef struct {
     bool core_stop;
     AppMode mode;
     int volume_id;
+    /* What is shown: the animation player's frame when it is playing,
+     * otherwise built-in volume `volume_id`. */
+    AnimPlayer player;
     const PovPlatform *plat;
 } PovService;
 
@@ -61,6 +68,22 @@ void pov_service_set_volume(PovService *svc, int volume_id);
 int pov_service_volume_id(const PovService *svc);
 
 void pov_service_request_rebake(PovService *svc);
+
+/** The animations to choose from (parsed at boot); they must outlive the service. */
+void pov_service_set_clips(PovService *svc, const AnimClip *clips, uint8_t count);
+
+/** Loop animation `index` instead of the built-in volume. False if out of range. */
+bool pov_service_play_anim(PovService *svc, int index);
+
+/** Play every animation in turn. False if there are none. */
+bool pov_service_play_all(PovService *svc);
+
+/** Back to the built-in volume (pov_service_set_volume also does this). */
+void pov_service_stop_anim(PovService *svc);
+
+/** Index of the animation playing, or -1 when the built-in volume shows. */
+int pov_service_anim_index(const PovService *svc);
+const AnimPlayer *pov_service_player(const PovService *svc);
 
 /** Core-0 tick: sync, bake, signal start or blank on sync loss. */
 void pov_service_service(PovService *svc);

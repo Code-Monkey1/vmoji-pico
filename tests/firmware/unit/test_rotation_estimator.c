@@ -15,8 +15,7 @@ int main(void)
 
     rotation_estimator_note_edge(&e, 1000000ull + 60000ull);
     TEST_CHECK_EQ_U32(e.rev_count, 2);
-    /* EMA: (60000*3 + 60000)/4 after first sample replaces? first sample sets
-     * from previous default: (60000*3+60000)/4 = 60000 */
+    /* The first sample replaces the default (here they happen to be equal). */
     TEST_CHECK_EQ_U32(e.period_us, 60000u);
     TEST_CHECK_EQ_U32(rotation_estimator_rpm(&e), 1000u);
 
@@ -54,6 +53,27 @@ int main(void)
     rotation_estimator_note_edge(&hand, t);
     TEST_CHECK(hand.sync_ok);
     TEST_CHECK_EQ_U32(hand.period_us, held);
+
+    /* After a reset the first sample seeds the estimate directly, so the very
+     * next scan has the right angular scale; later samples are averaged. */
+    RotationEstimator fast;
+    rotation_estimator_init(&fast, ROTATION_SIM_PERIOD_US);
+    rotation_estimator_note_edge(&fast, 2000000ull);
+    rotation_estimator_note_edge(&fast, 2000000ull + 42857ull);
+    TEST_CHECK_EQ_U32(fast.period_us, 42857u);
+    rotation_estimator_note_edge(&fast, 2000000ull + 42857ull + 40000ull);
+    TEST_CHECK_EQ_U32(fast.period_us, (42857u * 3u + 40000u) / 4u);
+    rotation_estimator_reset(&fast, ROTATION_SIM_PERIOD_US);
+    rotation_estimator_note_edge(&fast, 3000000ull);
+    TEST_CHECK_EQ_U32(fast.period_us, ROTATION_SIM_PERIOD_US); /* no sample yet */
+    rotation_estimator_note_edge(&fast, 3000000ull + 30000ull);
+    TEST_CHECK_EQ_U32(fast.period_us, 30000u);
+    /* A rejected sample (bounce) does not use up the seed. */
+    rotation_estimator_reset(&fast, ROTATION_SIM_PERIOD_US);
+    rotation_estimator_note_edge(&fast, 4000000ull);
+    rotation_estimator_note_edge(&fast, 4000000ull + 1000ull);
+    rotation_estimator_note_edge(&fast, 4000000ull + 1000ull + 25000ull);
+    TEST_CHECK_EQ_U32(fast.period_us, 25000u);
 
     return test_finish("rotation_estimator");
 }

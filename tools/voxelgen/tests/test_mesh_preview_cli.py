@@ -4,6 +4,7 @@ import struct
 
 import numpy as np
 import pytest
+
 from voxelgen import cli, mesh, preview, vma
 from voxelgen.sample import NORMAL, Sampler
 from voxelgen.volume import Animation
@@ -67,10 +68,27 @@ def test_npz_sequence_and_fit(tmp_path, cube_tris):
     np.savez(path, tris=tris, offsets=np.array([0, 12, 24]), fps=np.array(10.0))
     seq = mesh.load(path)
     assert len(seq.frames) == 2 and seq.fps == 10.0
+    assert not seq.fitted
     fitted = seq.fit()
+    assert fitted.fitted
     pts = np.concatenate([f.reshape(-1, 3) for f in fitted.frames])
     assert np.max(np.hypot(pts[:, 0], pts[:, 1])) <= 0.95 + 1e-9
     assert np.max(np.abs(pts[:, 2])) <= 0.95 + 1e-9
+
+
+def test_cli_mesh_respects_a_framed_export(tmp_path, cube_tris):
+    """A VoxelVolume-framed export keeps its size; an unframed one is fitted."""
+    small = cube_tris * 0.3  # a 0.6-wide cube in display space
+    for flag, expect_outer in ((1, False), (0, True)):
+        path = tmp_path / f"c{flag}.npz"
+        np.savez(path, tris=small, offsets=np.array([0, 12]), fps=np.array(20.0),
+                 fitted=np.array(flag))
+        out = tmp_path / f"c{flag}.vma"
+        assert cli.main(["mesh", str(path), "--name", "c", "--out", str(out),
+                         "--slices", "48"]) == 0
+        anim = vma.read(out)
+        assert anim.frame_ms == 50
+        assert anim.frames[0][:, [0, 7]].any() == expect_outer
 
 
 def test_mesh_field_fills_the_cube(geom, cube_tris):

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+
 from voxelgen import font, sdf
 from voxelgen.sample import DRAFT, NORMAL, Sampler
 from voxelgen.scenes import card, image_lookup, wrap

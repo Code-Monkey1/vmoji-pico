@@ -42,8 +42,10 @@ class Animation:
             self.frames = self.frames[None]
         if self.frames.ndim != 4:
             raise ValueError("frames must have shape (frames, slices, cols, rows)")
-        if not self.name or len(self.name) > NAME_MAX or not self.name.isascii():
-            raise ValueError(f"name must be 1..{NAME_MAX} ASCII characters: {self.name!r}")
+        if (not self.name or len(self.name) > NAME_MAX or not self.name.isascii()
+                or not self.name.isprintable()):
+            raise ValueError(f"name must be 1..{NAME_MAX} printable ASCII characters: "
+                             f"{self.name!r}")
         if not 1 <= len(self.frames) <= 0xFFFF:
             raise ValueError("an animation has 1..65535 frames")
         if not 1 <= self.frame_ms <= 0xFFFF:

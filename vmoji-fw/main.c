@@ -5,7 +5,7 @@
 // default) core 0 scans the matrix itself, via matrix_refresh(); in pov and sim
 // modes core 1 runs the timer-paced parallel GPIO scan. The loop below
 // is deliberately short enough to read in one go — boot demo frame (if due),
-// scan (or POV service), drain input, report, kick the watchdog — because that
+// scan (or POV service), drain input, auto-show, report, kick the watchdog — because that
 // shape is the timing contract the whole instrument is built to measure.
 
 #include <stdio.h>
@@ -101,6 +101,7 @@ int main(void)
     commands_init_default();
     telemetry_log("vmoji POV telemetry online");
     telemetry_send_identity();
+    pov_runtime_report_animations();
 
     boot_demo_start(kBootDemo, &kBootDemoDisplay, time_us_64());
 
@@ -126,6 +127,8 @@ int main(void)
 
         drain_uart_input();
         drain_stdio_input();
+        /* After the commands, so a host's display command wins this pass. */
+        pov_runtime_autoshow_service();
         update_pov_telemetry();
         telemetry_set_flag(VMOJI_FLAG_ACTIVITY, matrix_activity_pending());
         telemetry_set_framebuffer(matrix_framebuffer());

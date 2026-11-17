@@ -59,7 +59,7 @@ def calib() -> Spec:
     Seen from outside, standing in front of the tall bar (angle 0, where slice
     0 starts): a spoke on the top row runs from the bar to the axis, a short
     bar stands a quarter turn to the RIGHT (90 degrees counter-clockwise from
-    above) at the bottom, and dots every 30 degrees ring the bottom row. If the
+    above) at the bottom, and dots every 30 degrees ring the two bottom rows. If the
     short bar is on the left, the spin direction is set wrong; if the spoke is
     at the bottom, the rows are upside down; dots unevenly spaced mean the
     scan timing drifts within a turn. docs/animations.md has the full checklist.
@@ -75,7 +75,7 @@ def calib() -> Spec:
             spoke = (z >= 0.75) & (d0 <= one_slice) & (np.abs(p[..., 1]) <= 0.12)
             short = outer & (d90 <= one_slice) & (z <= -0.25)
             nearest = np.round(phi / np.radians(30)) * np.radians(30)
-            dots = outer & (z <= -0.75) & (np.abs(phi - nearest) <= np.radians(4))
+            dots = outer & (z <= -0.5) & (np.abs(phi - nearest) <= np.radians(4))
             return bar | spoke | short | dots
         return f
 

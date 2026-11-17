@@ -1,0 +1,225 @@
+# Animations
+
+The display can play animated volumes: a candle, a beating heart, fireworks, letters and
+more. They are made on the PC by **voxelgen** (`tools/voxelgen`), saved as `.vma` files in
+[`vmoji-fw/animations/`](../vmoji-fw/animations), and built into the firmware. When the rotor
+spins up, the board plays them on its own.
+
+```mermaid
+flowchart LR
+    src["Scene<br/>(Python, mesh, Blender, text)"] -->|"voxelgen: sample at the LEDs"| vma[".vma files<br/>+ playlist.txt"]
+    vma -->|"build: embed_animations.py"| fw[Firmware image]
+    fw -->|"boot: parse, check CRC"| player[Player]
+    player -->|"frame changed: decode + bake"| scan[Core 1 scan]
+```
+
+## Quick start
+
+Set up the tool once (Python 3.10 or newer):
+
+```bash
+cd tools/voxelgen
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Then, from `tools/voxelgen`:
+
+```bash
+.venv/bin/python -m voxelgen list                 # the built-in animations
+.venv/bin/python -m voxelgen preview heart        # GIF + contact sheet in tools/voxelgen/preview/
+.venv/bin/python -m voxelgen build                # regenerate every built-in .vma
+.venv/bin/python -m voxelgen check                # validate the playlist
+```
+
+Build and flash the firmware as usual ([Firmware](firmware.md)). The files listed in
+[`playlist.txt`](../vmoji-fw/animations/playlist.txt) are embedded, in that order.
+
+On the display:
+
+- **Spin the rotor.** After a dozen steady revolutions the board switches to pov mode and
+  plays the playlist, each animation its own number of loops. When the rotor stops it goes
+  back to static mode. This is *auto-show* (`autoshow.h`); it does not need a host.
+- **Or drive it** with the `A` command ([Commands](commands.md)): `A ?` lists, `A 2` or
+  `A heart` loops one, `A all` plays them all, `A off` stops, `A auto` hands the display back
+  to auto-show. Any display command from a host turns auto-show off until `A auto`.
+- Animations show in pov and sim mode. `M sim` with the rotor still is a quick check that the
+  firmware plays them (the image smears, but it moves).
+
+## First time on the real display
+
+POV at full speed has not been tried on this hardware yet ([Bring-up](bring-up.md)), so start
+with the calibration still: `M pov`, then `A calib` (it is first in the playlist, `A 0`).
+
+**Before you flash anything filled** (the heart, the morph), the LED series resistors must be
+in place: several animations light up to half the volume, and up to 8 LEDs share a column pin
+at once.
+
+What `calib` should look like, standing in front of the tall bar:
+
+| You see | It means |
+|---------|----------|
+| A tall bar, a spoke on the **top** row running from it to the axis, a short bar at the bottom a quarter turn to your **right**, and dots every 30° on the two bottom rows | All correct |
+| The short bar on your **left** | The spin direction is the other way: set `GEOMETRY_SPIN_CCW` to 0 in `geometry.h`, rebuild |
+| The spoke at the bottom | Rows are upside down: `geometry_row_to_z()` in `geometry.h` |
+| The dots unevenly spaced, or a gap or overlap near the tall bar | Scan timing drifts within a turn: report it, with the RPM (`?`) |
+| Everything doubled, two images a few degrees apart | The two halves of the matrix disagree: the axis is not between the centre columns (`axis_offset` in voxelgen's `DisplayGeometry`) |
+
+The tall bar marks angle 0, where slice 0 starts: wherever the IR index fires. To turn the
+content, change where the index sensor triggers, or rotate the scenes in voxelgen.
+
+## What looks good on this display
+
+The volume is a cylinder of 8 rows, 4 radii on each side of the axis, and `ANGULAR_SLICES`
+angles (48). A few properties of the hardware decide what reads well:
+
+- **Detail goes around the axis.** Height and radius are coarse, angle is fine. Shapes that
+  turn are seen by the whole room; the built-ins all move or turn.
+- **The LEDs face one way.** They sit on one face of the matrix and light mostly forward. A
+  point in space is lit twice per turn, once facing each way, and you only see the pass that
+  faces you. Consequences:
+  - Flat pictures belong on a *card*, a plane through the axis (`scenes.card`). There the
+    LEDs face the viewer. The `alphabet`, `smiley` and `marquee` animations use cards.
+  - Text wrapped around the outer surface (`scenes.wrap`) is always seen edge on. Avoid it.
+  - Points on the line of sight through the axis are lit while the matrix is edge on to
+    you, so the middle of a shape looks dimmer than its sides.
+  - There is no view from above.
+- **Brightness is per area, by design.** Outer columns are lit longer (`kColWeight` in
+  `volume_codec.c`), which makes a full ring equally bright at every radius. It assumes
+  content of constant thickness in space: that is why a card is as thick at the axis as at
+  the rim, and lights the inner columns over several slices.
+- **Thin things vanish.** One LED pitch is 0.25 scene units. Lines read at a radius of 0.12 to
+  0.15; anything under half a pitch falls between voxels (`check` warns about speckle).
+- **Solids are blobs.** A filled shape lights everything behind its surface too. Thin
+  shapes, shells (`volume.shell`, `--shell`) and wireframes read better. Fill also costs
+  current.
+
+The preview models these: the soft dots are the LED's size, the falloff is the single-sided
+LED, and the top view (a map, not a real view) ignores the falloff.
+
+## Making your own
+
+Everything below runs from `tools/voxelgen`. New `.vma` files go to
+`vmoji-fw/animations/` by default; add them to `playlist.txt` to embed them.
+
+### Text
+
+```bash
+.venv/bin/python -m voxelgen text "HAPPY BIRTHDAY" --name birthday             # scrolls on a card
+.venv/bin/python -m voxelgen text "VMOJI" --name vmoji --mode spin --hold-ms 800 # a letter at a time
+```
+
+The font is 5×7 (`font.py`): A–Z, 0–9, some punctuation and a heart. The 8×8 sprites
+(`font.SPRITES`) are drawn the same way.
+
+### A mesh (OBJ or STL)
+
+```bash
+.venv/bin/python -m voxelgen mesh teapot.obj --name teapot --frames 48 --turns 1 --frame-ms 60
+```
+
+The model is scaled to fit the display, then each frame is voxelised by testing every sample
+point against the mesh (`mesh.py`, the generalised winding number, which tolerates small
+holes). `--turns` spins a still model; `--shell` keeps only its skin; `--threshold` trades
+fat for thin.
+
+### Blender
+
+Blender is used as an exporter only: it evaluates the scene frame by frame (modifiers,
+armatures, shape keys, simulations that are baked) and writes the triangles; voxelgen does
+the rest. No rendering, no GPU.
+
+```bash
+blender -b myscene.blend --python-exit-code 1 \
+    --python voxelgen/blender/export_frames.py -- --out myscene.npz
+.venv/bin/python -m voxelgen mesh myscene.npz --name myscene
+```
+
+- Objects: the selected ones, or `--objects A,B`, or `--collection NAME`.
+- Frames: the scene range, or `--frames 1-48`, `--step 2`. The frame time comes from the
+  scene's frame rate.
+- Framing: without help, voxelgen scales the whole sequence into the display. To frame it
+  yourself, add an Empty named `VoxelVolume`: its local space is the display (radius 1,
+  height 2, around its Z axis), and the export keeps that size.
+- Loops: make the last frame lead back into the first (frame N+1 equal to frame 1, exported
+  up to N).
+
+Try it without a `.blend` file: `voxelgen/blender/demo_scene.py` builds a turning Suzanne,
+and the docstring there has the command line.
+
+### Python scenes
+
+Each built-in is a few lines in [`animations.py`](../tools/voxelgen/voxelgen/animations.py).
+A scene is a *field*: a function from points in scene space to lit / not lit (or a coverage
+between 0 and 1). Scene space is a cylinder of radius 1 and height 2 around the z axis, z up,
+angles counter-clockwise from the index seen from above.
+
+```python
+import numpy as np
+
+from voxelgen import sdf
+from voxelgen.animations import register
+from voxelgen.scenes import Spec, from_field
+
+@register
+def bubble() -> Spec:
+    def field(t):                       # t: seconds since the start
+        r = 0.5 + 0.3 * abs(np.sin(np.pi * t))
+        return lambda p, _t: sdf.surface(sdf.sphere(p, r), 0.25)
+    return Spec("bubble", "A breathing bubble", frames=40, frame_ms=50,
+                render=from_field(field, frame_ms=50))
+```
+
+`sdf.py` has spheres, boxes, tori, cylinders, capsules, a heart, unions, rotations;
+`scenes.py` has cards and wrapped pictures. `voxelgen build bubble` writes `bubble.vma`.
+
+Each voxel is sampled at several points spread over what its LED really lights: the arc it
+sweeps during its lit window, and the dot's size (`sample.py`). Columns are lit one after
+another inside a slice, so each is sampled at its own angle, and the two halves of the matrix
+fall out of the same rule.
+
+## The playlist and the size budget
+
+[`playlist.txt`](../vmoji-fw/animations/playlist.txt) lists the files to embed, in order;
+`A <n>` counts from 0 in that order, and `calib` stays first. A frame is
+`ANGULAR_SLICES` × 8 bytes (384), so a second at 20 frames per second is about 8 KB. The
+whole playlist must stay under `MAX_TOTAL_BYTES` in `lint.py` (the Pico has 2 MB of flash);
+`check` enforces it, and the firmware loads at most `POV_MAX_CLIPS` animations
+(`pov_runtime.c`).
+
+Frame time is in milliseconds, not revolutions, so speed does not depend on the RPM. Frames
+shorter than a turn are skipped, which is harmless.
+
+## Checks
+
+`scripts/check.sh` runs voxelgen's tests and lint, and `voxelgen check` on the playlist: every
+entry must parse, match the firmware's slice count and matrix, and fit the budget. Warnings
+(not failures) flag empty frames, fills over `MAX_FILL`, and speckle.
+
+The firmware side is covered by host tests: `test_animation` (format, CRC, decode),
+`test_anim_player` (timing), `test_autoshow`, `test_pov_anim`, and `test_animations_embedded`,
+which parses every playlist file with the C reader. That last one is the meeting point of the
+two implementations of the format.
+
+If you change `ANGULAR_SLICES`, regenerate the animations: the build stops with a message
+naming the first file made for another slice count.
+
+## The `.vma` format
+
+One animation per file, little-endian. The header is documented field by field in
+[`animation.h`](../vmoji-fw/animation.h) (the firmware reader) and
+[`vma.py`](../tools/voxelgen/voxelgen/vma.py) (the writer); change both together. In short:
+magic `VMA1`, version, header size (frames start there, so the header can grow), slices,
+columns, rows, encoding, frame count, frame time in ms, loops, a 15-character name, and a
+CRC-32 of the header and frames. A frame is one byte per (slice, column), slice-major, bit z
+= height z (0 at the bottom); slices are in scene order.
+
+## Troubleshooting
+
+- **`animations: 0 loaded, N rejected` in the log.** The files don't match the firmware: run
+  `voxelgen check`, which says why.
+- **The build fails with "was made for N slices".** Regenerate with `voxelgen build` after
+  changing `ANGULAR_SLICES`.
+- **Auto-show never starts.** It needs steady index pulses: check `?` reports a sensible
+  `rpm`, and that no host command took over (send `A auto`). It ignores sim mode.
+- **An animation looks mirrored or runs backwards.** See the `calib` table above.

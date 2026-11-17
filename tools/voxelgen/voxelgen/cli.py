@@ -173,7 +173,9 @@ def cmd_text(args: argparse.Namespace) -> int:
 
 def cmd_mesh(args: argparse.Namespace) -> int:
     g = _geometry(args)
-    seq = mesh.load(args.model).fit(radius=args.radius, half_height=args.half_height)
+    seq = mesh.load(args.model)
+    if args.fit == "yes" or (args.fit == "auto" and not seq.fitted):
+        seq = seq.fit(radius=args.radius, half_height=args.half_height)
     sampler = Sampler(g, NORMAL)
     n = args.frames or len(seq.frames)
     frame_ms = args.frame_ms or round(1000 / seq.fps)
@@ -251,6 +253,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--turns", type=float, default=0.0,
                    help="turn the model this many times about the axis over the animation")
     p.add_argument("--shell", action="store_true", help="keep only the skin of the solid")
+    p.add_argument("--fit", choices=("auto", "yes", "no"), default="auto",
+                   help="scale the model into the display (auto: unless a Blender export "
+                        "was framed with a VoxelVolume empty)")
     p.add_argument("--radius", type=float, default=0.95, help="fit radius, scene units")
     p.add_argument("--half-height", type=float, default=0.95, help="fit half height")
     p.add_argument("--threshold", type=float, default=0.5,

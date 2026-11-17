@@ -52,7 +52,30 @@ add_executable(vmoji
     pio_scan.c
     pov_service.c
     pov_runtime.c
+    animation.c
+    anim_player.c
+    autoshow.c
+    ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
     )
+
+# The animations listed in animations/playlist.txt, embedded as byte arrays
+# (docs/animations.md). Regenerated whenever the playlist, a .vma file or the
+# script changes; the generated file asserts the slice count at compile time.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(VMOJI_PLAYLIST ${CMAKE_CURRENT_LIST_DIR}/animations/playlist.txt)
+file(GLOB VMOJI_ANIMATIONS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/animations/*.vma)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VMOJI_PLAYLIST})
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/scripts/embed_animations.py
+            --playlist ${VMOJI_PLAYLIST}
+            --out ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
+    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/scripts/embed_animations.py ${VMOJI_PLAYLIST}
+            ${VMOJI_ANIMATIONS}
+    COMMENT "Embedding the animation playlist"
+    VERBATIM)
+# The generated file lives in the build tree and includes headers from here.
+target_include_directories(vmoji PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
 # Warnings on, but only for our own translation units: the SDK and TinyUSB are
 # compiled into this same target and are not warning-clean, so a target-wide
@@ -61,7 +84,7 @@ set_source_files_properties(
     main.c matrix.c uart_link.c commands.c boot_demo.c telemetry.cpp
     volume.c volume_codec.c volumes_builtin.c
     rotation_estimator.c rotation_sync.c ir_debounce.c scan_timing.c
-    pio_scan.c pov_service.c pov_runtime.c
+    pio_scan.c pov_service.c pov_runtime.c animation.c anim_player.c autoshow.c
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra"
 )
 

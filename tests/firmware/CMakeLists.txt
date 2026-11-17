@@ -21,6 +21,9 @@ add_library(vmoji_host_core STATIC
     ${VMOJI_FW_ROOT}/pov_service.c
     ${VMOJI_FW_ROOT}/commands.c
     ${VMOJI_FW_ROOT}/boot_demo.c
+    ${VMOJI_FW_ROOT}/animation.c
+    ${VMOJI_FW_ROOT}/anim_player.c
+    ${VMOJI_FW_ROOT}/autoshow.c
 )
 target_include_directories(vmoji_host_core PUBLIC ${VMOJI_FW_ROOT})
 target_compile_definitions(vmoji_host_core PUBLIC VMOJI_HOST_TEST=1)
@@ -60,6 +63,27 @@ vmoji_add_test(test_ir_debounce unit/test_ir_debounce.c)
 vmoji_add_test(test_core1_cmd unit/test_core1_cmd.c)
 vmoji_add_test(test_busy_slot unit/test_busy_slot.c)
 vmoji_add_test(test_pov_service integration/test_pov_service.c)
+vmoji_add_test(test_pov_anim integration/test_pov_anim.c)
+vmoji_add_test(test_animation unit/test_animation.c)
+vmoji_add_test(test_anim_player unit/test_anim_player.c)
+vmoji_add_test(test_autoshow unit/test_autoshow.c)
+
+# The real playlist, embedded by the same script as the firmware build: every
+# asset the Python generator wrote must parse in the C reader (golden check
+# across the two implementations of the .vma format).
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(VMOJI_PLAYLIST ${VMOJI_FW_ROOT}/animations/playlist.txt)
+file(GLOB VMOJI_ANIMATIONS CONFIGURE_DEPENDS ${VMOJI_FW_ROOT}/animations/*.vma)
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
+    COMMAND Python3::Interpreter ${VMOJI_FW_ROOT}/scripts/embed_animations.py
+            --playlist ${VMOJI_PLAYLIST}
+            --out ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
+    DEPENDS ${VMOJI_FW_ROOT}/scripts/embed_animations.py ${VMOJI_PLAYLIST}
+            ${VMOJI_ANIMATIONS}
+    VERBATIM)
+vmoji_add_test(test_animations_embedded integration/test_animations_embedded.c)
+target_sources(test_animations_embedded PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c)
 
 add_executable(protocol_selftest ${CMAKE_CURRENT_LIST_DIR}/../../tools/protocol_selftest.cpp)
 target_include_directories(protocol_selftest PRIVATE ${VMOJI_FW_ROOT})

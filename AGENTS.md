@@ -10,6 +10,8 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
   pov/sim mode. See `docs/firmware.md`.
 - `tests/firmware/`: host-side (PC) tests for the firmware logic, no SDK or board needed.
 - `tools/dashboard/`: PySide6 telemetry dashboard. See `docs/dashboard.md`.
+- `tools/voxelgen/`: animation generator (numpy, Pillow) writing the `.vma` files in
+  `vmoji-fw/animations/`. See `docs/animations.md`.
 - `3D/`: OpenSCAD mechanics. See `docs/mechanics.md`, `docs/printing.md`, `docs/assembly.md`.
 - `.devcontainer/`: ready-made environment for Zed. Keep its apt list in step with
   `docs/getting-started.md`.
@@ -19,7 +21,8 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
 ## Commands
 
 - Everything before a commit: `scripts/check.sh` (firmware host tests, dashboard pytest + ruff,
-  doc links, collision-check verdicts). Add `--cad` for the slow real collision check.
+  voxelgen pytest + ruff and playlist check, doc links, collision-check verdicts). Add `--cad`
+  for the slow real collision check.
 - Setup problems: `scripts/doctor.sh`.
 - One host test: `ctest --test-dir build-host-tests -R <test_name>` (after `scripts/check.sh`
   has configured `build-host-tests`).
@@ -37,6 +40,9 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
 - The telemetry wire format has two implementations (C++ and Python). Change them together,
   following the steps in `docs/telemetry.md`. Layouts are append-only: every shipped size stays
   decodable.
+- The `.vma` animation format also has two: `vmoji-fw/animation.c` reads, voxelgen's `vma.py`
+  writes. Change them together; `test_animations_embedded` parses every playlist file in C.
+  Animations are generated for one `ANGULAR_SLICES`: change it, regenerate them.
 - OpenSCAD parts all derive from one shared params file. The layout asserts and the collision
   script are the safety net: don't weaken or bypass them to make a build pass.
 - Coil-safe rule: no metal in the TX-RX coil gap.

@@ -97,6 +97,18 @@ python3 -m venv .venv
 
 `requirements.txt` includes the test and lint tools (pytest, ruff).
 
+The animation generator has its own, smaller environment (numpy, Pillow), which
+`scripts/check.sh` also uses:
+
+```bash
+cd tools/voxelgen
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Blender is optional: it is only needed to export your own Blender scenes
+([Animations](animations.md#blender)).
+
 ## 5. 3D: the BOSL2 library
 
 Every part includes [BOSL2](https://github.com/BelfrySCAD/BOSL2). Install it into

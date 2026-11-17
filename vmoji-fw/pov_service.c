@@ -1,5 +1,6 @@
 #include "pov_service.h"
 
+#include "geometry.h"
 #include "volumes_builtin.h"
 
 #include <string.h>
@@ -10,7 +11,12 @@ static VolumeScanlist g_bake_scratch;
 static void bake_active_content(PovService *svc)
 {
     VolumeFrame *frame = volume_inactive(&svc->volume);
-    volumes_builtin_draw(svc->volume_id, frame);
+    const AnimClip *clip = anim_player_clip(&svc->player);
+    if (clip != NULL) {
+        animation_decode_frame(clip, anim_player_frame(&svc->player), GEOMETRY_SPIN_CCW, frame);
+    } else {
+        volumes_builtin_draw(svc->volume_id, frame);
+    }
     volume_codec_bake(frame, &g_bake_scratch);
 
     /* Never overwrite the slot core1 may still be scanning. */
@@ -48,6 +54,7 @@ void pov_service_init(PovService *svc, const PovPlatform *plat)
     svc->core_stop = true;
     svc->mode = APP_MODE_STATIC;
     svc->volume_id = 1;
+    anim_player_init(&svc->player, NULL, 0);
     bake_active_content(svc);
 }
 
@@ -83,6 +90,7 @@ void pov_service_set_volume(PovService *svc, int volume_id)
         return;
     }
     svc->volume_id = volume_id;
+    anim_player_stop(&svc->player);
     svc->rebake_needed = true;
 }
 
@@ -94,6 +102,53 @@ int pov_service_volume_id(const PovService *svc)
 void pov_service_request_rebake(PovService *svc)
 {
     svc->rebake_needed = true;
+}
+
+static uint32_t now_ms(const PovService *svc)
+{
+    return svc->plat->now_ms != NULL ? svc->plat->now_ms() : 0u;
+}
+
+void pov_service_set_clips(PovService *svc, const AnimClip *clips, uint8_t count)
+{
+    anim_player_init(&svc->player, clips, count);
+    svc->rebake_needed = true;
+}
+
+bool pov_service_play_anim(PovService *svc, int index)
+{
+    if (!anim_player_play(&svc->player, index, now_ms(svc))) {
+        return false;
+    }
+    svc->rebake_needed = true;
+    return true;
+}
+
+bool pov_service_play_all(PovService *svc)
+{
+    if (!anim_player_play_all(&svc->player, now_ms(svc))) {
+        return false;
+    }
+    svc->rebake_needed = true;
+    return true;
+}
+
+void pov_service_stop_anim(PovService *svc)
+{
+    if (anim_player_active(&svc->player)) {
+        anim_player_stop(&svc->player);
+        svc->rebake_needed = true;
+    }
+}
+
+int pov_service_anim_index(const PovService *svc)
+{
+    return anim_player_clip_index(&svc->player);
+}
+
+const AnimPlayer *pov_service_player(const PovService *svc)
+{
+    return &svc->player;
 }
 
 void pov_service_release_scan(PovService *svc)
@@ -130,6 +185,11 @@ void pov_service_service(PovService *svc)
         svc->plat->signal_start(snap.period_us, snap.edge_us,
                                 &svc->lists[svc->display_list]);
         svc->plat->note_scan();
+    }
+
+    /* A new animation frame is due: bake it (after the revolution start). */
+    if (anim_player_update(&svc->player, now_ms(svc))) {
+        svc->rebake_needed = true;
     }
 
     if (svc->rebake_needed) {

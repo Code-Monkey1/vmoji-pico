@@ -106,6 +106,11 @@ static RotationSnapshot default_get_rotation(void)
 {
     return pov_runtime_rotation();
 }
+static void default_host_takeover(void)
+{
+    boot_demo_stop();         /* The host's display beats the boot demo, */
+    pov_runtime_autoshow_off(); /* and auto-show, until `A auto`. */
+}
 
 void commands_init_default(void)
 {
@@ -132,7 +137,14 @@ void commands_init_default(void)
         .send_identity = telemetry_send_identity,
         .ack = telemetry_ack,
         .note_command = telemetry_note_command,
-        .host_takeover = boot_demo_stop, /* The host's display beats the boot demo. */
+        .host_takeover = default_host_takeover,
+        .anim_count = pov_runtime_anim_count,
+        .anim_name = pov_runtime_anim_name,
+        .anim_play = pov_runtime_play_anim,
+        .anim_play_all = pov_runtime_play_all,
+        .anim_stop = pov_runtime_stop_anim,
+        .anim_current = pov_runtime_anim_index,
+        .autoshow_enable = pov_runtime_autoshow_enable,
     };
     commands_set_deps(&d);
 }
@@ -335,6 +347,104 @@ static bool cmd_volume(const char *args, char *ack, size_t ack_size)
     return true;
 }
 
+static int anim_count(void)
+{
+    return g_deps.anim_count != NULL ? g_deps.anim_count() : 0;
+}
+
+static const char *anim_name(int index)
+{
+    const char *name = g_deps.anim_name != NULL ? g_deps.anim_name(index) : NULL;
+    return name != NULL ? name : "?";
+}
+
+static int anim_current(void)
+{
+    return g_deps.anim_current != NULL ? g_deps.anim_current() : -1;
+}
+
+/* Animations are only scanned in pov/sim mode; say so instead of failing. */
+static const char *anim_mode_hint(void)
+{
+    return g_deps.get_mode() == APP_MODE_STATIC ? " (static: M pov or M sim to show)" : "";
+}
+
+static bool cmd_anim(const char *args, char *ack, size_t ack_size)
+{
+    while (*args == ' ') {
+        args++;
+    }
+    int count = anim_count();
+
+    if (*args == '\0' || args_are_word(args, "?")) {
+        /* One line per animation, then the summary as the ack. */
+        for (int i = 0; i < count; i++) {
+            char line[ACK_MAX];
+            snprintf(line, sizeof(line), "ANIM %d %s", i, anim_name(i));
+            g_deps.ack(line);
+        }
+        int cur = anim_current();
+        if (cur >= 0) {
+            snprintf(ack, ack_size, "OK %d anims, playing %d %s", count, cur, anim_name(cur));
+        } else {
+            snprintf(ack, ack_size, "OK %d anims, none playing", count);
+        }
+        return true;
+    }
+    if (args_are_word(args, "auto")) {
+        if (g_deps.autoshow_enable != NULL) {
+            g_deps.autoshow_enable();
+        }
+        snprintf(ack, ack_size, "OK anim auto: plays when the rotor spins");
+        return true;
+    }
+    if (args_are_word(args, "off")) {
+        if (g_deps.anim_stop != NULL) {
+            g_deps.anim_stop();
+        }
+        snprintf(ack, ack_size, "OK anim off");
+        return true;
+    }
+    if (args_are_word(args, "all")) {
+        if (g_deps.anim_play_all == NULL || !g_deps.anim_play_all()) {
+            snprintf(ack, ack_size, "ERR no animations");
+            return false;
+        }
+        snprintf(ack, ack_size, "OK anim all (%d)%s", count, anim_mode_hint());
+        return true;
+    }
+
+    /* A number, or a name. */
+    int index = -1;
+    if (*args >= '0' && *args <= '9') {
+        const char *cursor = args;
+        index = parse_uint_next(&cursor);
+        while (*cursor == ' ') {
+            cursor++;
+        }
+        if (*cursor != '\0') {
+            index = -1;
+        }
+    } else {
+        for (int i = 0; i < count; i++) {
+            if (args_are_word(args, anim_name(i))) {
+                index = i;
+                break;
+            }
+        }
+    }
+    if (index < 0 || index >= count || g_deps.anim_play == NULL || !g_deps.anim_play(index)) {
+        if (count == 0) {
+            snprintf(ack, ack_size, "ERR no animations");
+        } else {
+            snprintf(ack, ack_size, "ERR anim 0-%d|name|all|auto|off|?", count - 1);
+        }
+        return false;
+    }
+    snprintf(ack, ack_size, "OK anim %d %s%s", index, anim_name(index), anim_mode_hint());
+    return true;
+}
+
 static bool cmd_query(const char *args, char *ack, size_t ack_size)
 {
     (void)args;
@@ -344,10 +454,10 @@ static bool cmd_query(const char *args, char *ack, size_t ack_size)
                                                      : "sim";
     RotationSnapshot rot = g_deps.get_rotation();
     snprintf(ack, ack_size,
-             "CFG mode=%s vol=%d dwell=%u paused=%d rpm=%u period=%lu",
+             "CFG mode=%s vol=%d dwell=%u paused=%d rpm=%u period=%lu anim=%d",
              mode_name, g_deps.get_volume(), g_deps.get_dwell(),
              (int)scan_paused, (unsigned)rot.rpm,
-             (unsigned long)rot.period_us);
+             (unsigned long)rot.period_us, anim_current());
     return true;
 }
 
@@ -378,6 +488,7 @@ static const struct {
     {'Z', cmd_reset_counters, false},
     {'M', cmd_mode, true},
     {'V', cmd_volume, true},
+    {'A', cmd_anim, true},
     {'?', cmd_query, false},
     {'I', cmd_identity, false},
 };

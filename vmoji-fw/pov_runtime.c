@@ -1,5 +1,8 @@
 #include "pov_runtime.h"
 
+#include "animation.h"
+#include "animation_blobs.h"
+#include "autoshow.h"
 #include "core1_cmd.h"
 #include "pio_scan.h"
 #include "pov_service.h"
@@ -11,9 +14,20 @@
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
 
+#include <stdio.h>
 #include <string.h>
 
+/** Most animations the firmware loads from the playlist; extra ones are skipped. */
+#define POV_MAX_CLIPS 32
+
+/** 1: play the animations on their own when the rotor spins up (autoshow.h). */
+#define AUTOSHOW_AT_BOOT 1
+
 static PovService g_svc;
+static AnimClip g_clips[POV_MAX_CLIPS];
+static uint8_t g_clip_count;
+static unsigned g_clip_rejects;
+static Autoshow g_autoshow;
 static volatile uint32_t g_core1_period_us = ROTATION_SIM_PERIOD_US;
 static volatile uint32_t g_core1_edge_us;
 static volatile const VolumeScanlist *g_core1_list_ptr;
@@ -101,6 +115,11 @@ static RotationSnapshot plat_sync_snapshot(void)
     return rotation_sync_snapshot();
 }
 
+static uint32_t plat_now_ms(void)
+{
+    return to_ms_since_boot(get_absolute_time());
+}
+
 static const PovPlatform g_plat = {
     .copy = plat_copy,
     .blank = plat_blank,
@@ -113,6 +132,7 @@ static const PovPlatform g_plat = {
     .sync_take_rev = plat_sync_take_rev,
     .sync_take_lost = plat_sync_take_lost,
     .sync_snapshot = plat_sync_snapshot,
+    .now_ms = plat_now_ms,
 };
 
 static bool core1_abort_check(void)
@@ -163,9 +183,31 @@ static void core1_entry(void)
     }
 }
 
+/* Parse every embedded animation once; a bad one is skipped (and counted). */
+static void load_animations(void)
+{
+    g_clip_count = 0;
+    g_clip_rejects = 0;
+    for (unsigned i = 0; i < kAnimBlobCount; i++) {
+        if (g_clip_count >= POV_MAX_CLIPS) {
+            g_clip_rejects += kAnimBlobCount - i;
+            break;
+        }
+        if (animation_parse(kAnimBlobs[i].data, kAnimBlobs[i].size,
+                            &g_clips[g_clip_count]) == ANIM_OK) {
+            g_clip_count++;
+        } else {
+            g_clip_rejects++;
+        }
+    }
+}
+
 void pov_runtime_init(void)
 {
     pov_service_init(&g_svc, &g_plat);
+    load_animations();
+    pov_service_set_clips(&g_svc, g_clips, g_clip_count);
+    autoshow_init(&g_autoshow, AUTOSHOW_AT_BOOT != 0);
     g_core1_period_us = ROTATION_SIM_PERIOD_US;
     g_core1_list_ptr = NULL;
     g_core1_stop = true;
@@ -212,6 +254,82 @@ void pov_runtime_service(void)
         telemetry_log("core1 FIFO overflow");
     }
     pov_service_service(&g_svc);
+}
+
+void pov_runtime_report_animations(void)
+{
+    char line[64];
+    snprintf(line, sizeof(line), "animations: %u loaded, %u rejected", (unsigned)g_clip_count,
+             g_clip_rejects);
+    telemetry_log(line);
+}
+
+void pov_runtime_autoshow_service(void)
+{
+    if (autoshow_state(&g_autoshow) == AUTOSHOW_OFF) {
+        return;
+    }
+    if (pov_service_mode(&g_svc) == APP_MODE_STATIC) {
+        /* Nothing else reads the index in static mode; keep the estimator fed
+         * so the snapshot below sees each revolution. */
+        RotationSnapshot ignored;
+        (void)rotation_sync_take_rev(&ignored);
+    }
+    RotationSnapshot rot = rotation_sync_snapshot();
+    switch (autoshow_update(&g_autoshow, &rot, time_us_32())) {
+    case AUTOSHOW_START:
+        pov_service_set_mode(&g_svc, APP_MODE_POV);
+        pov_service_play_all(&g_svc);
+        telemetry_log("autoshow: rotor spinning, playing the animations");
+        break;
+    case AUTOSHOW_STOP:
+        pov_service_stop_anim(&g_svc);
+        pov_service_set_mode(&g_svc, APP_MODE_STATIC);
+        telemetry_log("autoshow: rotor stopped");
+        break;
+    case AUTOSHOW_NONE:
+        break;
+    }
+}
+
+void pov_runtime_autoshow_off(void)
+{
+    autoshow_host_takeover(&g_autoshow);
+}
+
+void pov_runtime_autoshow_enable(void)
+{
+    autoshow_enable(&g_autoshow);
+}
+
+int pov_runtime_anim_count(void)
+{
+    return g_clip_count;
+}
+
+const char *pov_runtime_anim_name(int index)
+{
+    return (index >= 0 && index < g_clip_count) ? g_clips[index].name : NULL;
+}
+
+bool pov_runtime_play_anim(int index)
+{
+    return pov_service_play_anim(&g_svc, index);
+}
+
+bool pov_runtime_play_all(void)
+{
+    return pov_service_play_all(&g_svc);
+}
+
+void pov_runtime_stop_anim(void)
+{
+    pov_service_stop_anim(&g_svc);
+}
+
+int pov_runtime_anim_index(void)
+{
+    return pov_service_anim_index(&g_svc);
 }
 
 RotationSnapshot pov_runtime_rotation(void)

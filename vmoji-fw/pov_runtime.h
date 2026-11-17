@@ -31,6 +31,30 @@ int pov_runtime_volume_id(void);
  */
 void pov_runtime_service(void);
 
+/** Log how many embedded animations loaded (call once telemetry is up). */
+void pov_runtime_report_animations(void);
+
+/**
+ * Auto-show (autoshow.h): call every main-loop pass, in every mode. Switches
+ * to pov mode and the playlist when the rotor spins up, back to static when
+ * it stops, unless a host has taken over the display.
+ */
+void pov_runtime_autoshow_service(void);
+/** A host took over the display: auto-show stays off until re-enabled. */
+void pov_runtime_autoshow_off(void);
+/** `A auto`: watch for a spin again. */
+void pov_runtime_autoshow_enable(void);
+
+/** Embedded animations, in playlist order (the `A` command). */
+int pov_runtime_anim_count(void);
+/** Name of animation `index`, or NULL if out of range. */
+const char *pov_runtime_anim_name(int index);
+bool pov_runtime_play_anim(int index);
+bool pov_runtime_play_all(void);
+void pov_runtime_stop_anim(void);
+/** The animation playing, or -1 when a built-in volume shows. */
+int pov_runtime_anim_index(void);
+
 /** Latest rotation snapshot for telemetry / commands. */
 RotationSnapshot pov_runtime_rotation(void);
 

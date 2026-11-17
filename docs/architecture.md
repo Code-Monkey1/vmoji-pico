@@ -77,8 +77,10 @@ Switch modes with the `M` command ([Commands](commands.md)). On power-up the boa
 1. advance the boot demo, if it is running;
 2. scan the matrix (static mode) or service the POV state machine (pov/sim);
 3. read commands from USB and UART;
-4. send telemetry;
-5. kick the watchdog.
+4. let auto-show switch to the animations when the rotor spins up, and back when it stops
+   ([Animations](animations.md));
+5. send telemetry;
+6. kick the watchdog.
 
 **Core 1** only scans in pov/sim mode. It waits for core 0 to signal a new turn, then plays
 that turn's list of GPIO masks, each at its scheduled time on the microsecond timer. The
@@ -98,7 +100,8 @@ flowchart LR
 
 - **Volume** ([`volume.h`](../vmoji-fw/volume.h)): the content, as on/off voxels per slice.
   It is double-buffered, so core 0 can prepare the next image while core 1 shows the
-  current one. Built-in volumes live in `volumes_builtin.c`.
+  current one. Built-in volumes live in `volumes_builtin.c`; animations are decoded into it
+  frame by frame ([Animations](animations.md)).
 - **Bake** ([`volume_codec.h`](../vmoji-fw/volume_codec.h)): converts a volume into the list
   of GPIO masks for one turn.
 - **Scan** ([`pio_scan.h`](../vmoji-fw/pio_scan.h)): applies the masks on a schedule derived

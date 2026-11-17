@@ -17,6 +17,7 @@ truth.*
 | [`vmoji-fw/`](vmoji-fw) | Firmware: C/C++ on the Pico SDK |
 | [`tests/firmware/`](tests/firmware) | Firmware logic tests that run on your PC |
 | [`tools/dashboard/`](tools/dashboard) | Desktop telemetry dashboard (Python, PySide6) |
+| [`tools/voxelgen/`](tools/voxelgen) | Animation generator: scenes, meshes, Blender exports → `.vma` files |
 | [`3D/`](3D) | 3D-printable mechanics (OpenSCAD) |
 | [`docs/`](docs) | Documentation |
 | [`scripts/`](scripts) | Repo-wide helpers: `doctor.sh` (setup check), `check.sh` (all tests) |
@@ -55,6 +56,7 @@ Before committing, run `scripts/check.sh`.
 | [Architecture](docs/architecture.md) | How the display works, end to end, and a glossary |
 | [Firmware](docs/firmware.md) | Build, flash, test, and find your way around the code |
 | [Commands](docs/commands.md) | The text commands the board accepts |
+| [Animations](docs/animations.md) | Playing, previewing and making volumetric animations |
 | [Telemetry](docs/telemetry.md) | The binary telemetry protocol |
 | [Dashboard](docs/dashboard.md) | Running and extending the desktop dashboard |
 | [Bring-up](docs/bring-up.md) | Checklist for a freshly flashed or assembled board |

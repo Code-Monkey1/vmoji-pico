@@ -33,6 +33,14 @@ static int g_mode_at = -1;
 static int g_pause_at = -1; /* P's first dep call is set_flag(PAUSED). */
 static CommandsDeps g_installed;
 
+/* Animations: three of them; -1 = none playing. */
+static const char *const kAnimNames[] = {"calib", "candle", "heart"};
+static int g_anim = -1;
+static int g_anim_all;
+static int g_autoshow_on;
+static int g_anim_at = -1;
+static int g_ack_lines; /* acks counted since the last reset */
+
 static void feed_line(const char *line)
 {
     for (const char *p = line; *p; p++) {
@@ -45,6 +53,43 @@ static void stub_ack(const char *text)
 {
     snprintf(g_last_ack, sizeof(g_last_ack), "%s", text);
     g_ack_count++;
+    g_ack_lines++;
+}
+
+static int stub_anim_count(void)
+{
+    return 3;
+}
+static const char *stub_anim_name(int i)
+{
+    return (i >= 0 && i < 3) ? kAnimNames[i] : NULL;
+}
+static bool stub_anim_play(int i)
+{
+    g_anim_at = ++g_seq;
+    if (i < 0 || i >= 3) {
+        return false;
+    }
+    g_anim = i;
+    return true;
+}
+static bool stub_anim_play_all(void)
+{
+    g_anim_all++;
+    g_anim = 0;
+    return true;
+}
+static void stub_anim_stop(void)
+{
+    g_anim = -1;
+}
+static int stub_anim_current(void)
+{
+    return g_anim;
+}
+static void stub_autoshow_enable(void)
+{
+    g_autoshow_on++;
 }
 
 static void stub_note(bool ok)
@@ -156,6 +201,13 @@ static void install_stubs(void)
         .set_mode = stub_set_mode,
         .get_mode = stub_get_mode,
         .set_volume = stub_set_volume,
+        .anim_count = stub_anim_count,
+        .anim_name = stub_anim_name,
+        .anim_play = stub_anim_play,
+        .anim_play_all = stub_anim_play_all,
+        .anim_stop = stub_anim_stop,
+        .anim_current = stub_anim_current,
+        .autoshow_enable = stub_autoshow_enable,
         .get_volume = stub_get_volume,
         .volume_name = volumes_builtin_name,
         .get_rotation = stub_rot,
@@ -238,7 +290,7 @@ int main(void)
     } kTakeovers[] = {
         {"X 1 2", &g_pixel_at},  {"G 2", &g_glyph_at},     {"B", &g_clear_at},
         {"S 1 1", &g_score_at},  {"V 0", &g_volume_at},    {"M static", &g_mode_at},
-        {"P", &g_pause_at},      {"P", &g_pause_at},
+        {"P", &g_pause_at},      {"P", &g_pause_at},       {"A 1", &g_anim_at},
     };
     for (size_t i = 0; i < sizeof(kTakeovers) / sizeof(kTakeovers[0]); i++) {
         int before = g_takeover_count;
@@ -283,10 +335,72 @@ int main(void)
     TEST_CHECK(g_mode == APP_MODE_POV);
     TEST_CHECK_EQ_INT(g_cmd_err, errs + 2);
 
+    /* Animations: by number, by name, all, off, auto, and the listing. */
+    errs = g_cmd_err;
+    feed_line("A 2");
+    TEST_CHECK_EQ_INT(g_anim, 2);
+    TEST_CHECK(strcmp(g_last_ack, "OK anim 2 heart") == 0); /* mode is pov here */
+    feed_line("A candle");
+    TEST_CHECK_EQ_INT(g_anim, 1);
+    feed_line("A off");
+    TEST_CHECK_EQ_INT(g_anim, -1);
+    feed_line("A all");
+    TEST_CHECK_EQ_INT(g_anim_all, 1);
+    TEST_CHECK(strncmp(g_last_ack, "OK anim all (3)", 15) == 0);
+    TEST_CHECK_EQ_INT(g_cmd_err, errs);
+    feed_line("A 3");
+    feed_line("A cand"); /* names match whole */
+    feed_line("A 1x");
+    feed_line("A heart2");
+    TEST_CHECK_EQ_INT(g_cmd_err, errs + 4);
+    TEST_CHECK(strcmp(g_last_ack, "ERR anim 0-2|name|all|auto|off|?") == 0);
+    TEST_CHECK_EQ_INT(g_anim, 0);
+    g_ack_lines = 0;
+    feed_line("A ?");
+    TEST_CHECK_EQ_INT(g_ack_lines, 4); /* three ANIM lines and the summary */
+    TEST_CHECK(strcmp(g_last_ack, "OK 3 anims, playing 0 calib") == 0);
+    g_ack_lines = 0;
+    feed_line("A");
+    TEST_CHECK_EQ_INT(g_ack_lines, 4);
+    /* A hands the display back to auto-show after the takeover it implies. */
+    takeovers = g_takeover_count;
+    feed_line("A auto");
+    TEST_CHECK_EQ_INT(g_autoshow_on, 1);
+    TEST_CHECK_EQ_INT(g_takeover_count, takeovers + 1);
+    /* In static mode the ack says how to see it. */
+    feed_line("M static");
+    feed_line("A 0");
+    TEST_CHECK(strstr(g_last_ack, "M pov") != NULL);
+    /* The query reports the animation. */
+    feed_line("?");
+    TEST_CHECK(strstr(g_last_ack, " anim=0") != NULL);
+    /* With no animation hooks at all, A fails cleanly. */
+    CommandsDeps bare = g_installed;
+    bare.anim_count = NULL;
+    bare.anim_name = NULL;
+    bare.anim_play = NULL;
+    bare.anim_play_all = NULL;
+    bare.anim_stop = NULL;
+    bare.anim_current = NULL;
+    bare.autoshow_enable = NULL;
+    commands_set_deps(&bare);
+    errs = g_cmd_err;
+    feed_line("A 0");
+    feed_line("A all");
+    TEST_CHECK_EQ_INT(g_cmd_err, errs + 2);
+    TEST_CHECK(strcmp(g_last_ack, "ERR no animations") == 0);
+    feed_line("A off");
+    feed_line("A auto");
+    feed_line("A ?");
+    TEST_CHECK(strcmp(g_last_ack, "OK 0 anims, none playing") == 0);
+    feed_line("?");
+    TEST_CHECK(strstr(g_last_ack, " anim=-1") != NULL);
+    commands_set_deps(&g_installed);
+
     /* The verb list is the dispatch table, in order. */
     char verbs[48];
     commands_verbs(verbs, sizeof(verbs));
-    TEST_CHECK(strcmp(verbs, "S H G X D B P Z M V ? I") == 0);
+    TEST_CHECK(strcmp(verbs, "S H G X D B P Z M V A ? I") == 0);
     char tiny[4];
     TEST_CHECK_EQ_INT((int)commands_verbs(tiny, sizeof(tiny)), 3);
     TEST_CHECK(strcmp(tiny, "S H") == 0);

@@ -16,6 +16,7 @@ void rotation_estimator_init(RotationEstimator *e, uint32_t default_period_us)
     e->rev_count = 0;
     e->sync_ok = false;
     e->sim = false;
+    e->seeded = false;
 }
 
 void rotation_estimator_reset(RotationEstimator *e, uint32_t default_period_us)
@@ -23,6 +24,7 @@ void rotation_estimator_reset(RotationEstimator *e, uint32_t default_period_us)
     e->last_edge_us = 0;
     e->period_us = default_period_us;
     e->sync_ok = false;
+    e->seeded = false;
     /* rev_count preserved across reset so hosts can see activity */
 }
 
@@ -31,6 +33,7 @@ void rotation_estimator_set_sim(RotationEstimator *e, bool sim,
 {
     e->sim = sim;
     e->sync_ok = false;
+    e->seeded = false;
     e->last_edge_us = 0;
     if (sim) {
         e->period_us = default_period_us;
@@ -42,8 +45,13 @@ void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)
     if (e->last_edge_us != 0) {
         uint32_t sample = (uint32_t)(now_us - e->last_edge_us);
         if (sample >= ROT_EST_MIN_PERIOD_US && sample <= ROT_EST_MAX_PERIOD_US) {
-            if (e->period_us == 0) {
+            /* The first real sample replaces the default. Averaging it in left
+             * the estimate (and so the image's angular scale) wrong for about
+             * ten revolutions after every mode change: at 1400 RPM the first
+             * scan was stretched by 30 %. */
+            if (!e->seeded || e->period_us == 0) {
                 e->period_us = sample;
+                e->seeded = true;
             } else {
                 e->period_us =
                     (e->period_us * ROT_EST_EMA_NUM + sample) / ROT_EST_EMA_DEN;

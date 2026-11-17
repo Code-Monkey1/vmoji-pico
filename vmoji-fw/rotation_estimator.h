@@ -26,6 +26,9 @@ typedef struct {
     uint32_t rev_count;
     bool sync_ok;
     bool sim;
+    /* False until the first measured period since init/reset: that sample
+     * replaces the default outright instead of being averaged with it. */
+    bool seeded;
 } RotationEstimator;
 
 void rotation_estimator_init(RotationEstimator *e, uint32_t default_period_us);

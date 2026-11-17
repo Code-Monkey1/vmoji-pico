@@ -30,8 +30,13 @@ The dashboard's control panel sends the common commands and logs every reply.
 | `P` | Toggle pause: pausing blanks the display and stops scanning | `OK paused` / `OK running` |
 | `Z` | Reset the telemetry counters | `OK counters cleared` |
 | `M static\|pov\|sim` | Set the mode ([Architecture](architecture.md#modes)) | `OK mode pov` |
-| `V <id>` | Pick a built-in volume for pov/sim (0 cube, 1 asymmetric L, 2 index bar) | `OK volume 1 …` |
-| `?` | Report the current configuration | `CFG mode=… vol=… dwell=… paused=… rpm=… period=…` |
+| `V <id>` | Pick a built-in volume for pov/sim (0 cube, 1 asymmetric L, 2 index bar); stops any animation | `OK volume 1 …` |
+| `A <n>` or `A <name>` | Loop one embedded animation in pov/sim ([Animations](animations.md)) | `OK anim 2 heart` |
+| `A all` | Play every animation in turn, each its own number of loops | `OK anim all (14)` |
+| `A off` | Stop the animation: the built-in volume shows again | `OK anim off` |
+| `A auto` | Hand the display back to auto-show (plays when the rotor spins up) | `OK anim auto: …` |
+| `A` or `A ?` | List the animations, one `ANIM <n> <name>` line each | `OK 14 anims, playing …` |
+| `?` | Report the current configuration (`anim` is −1 when none plays) | `CFG mode=… vol=… dwell=… paused=… rpm=… period=… anim=…` |
 | `I` | Report firmware version and board id | `ID vmoji <version> sha=<git> board=<chip id>` |
 
 A rejected command replies `ERR …` with the reason, for example `ERR dwell 50-5000`.
@@ -42,9 +47,12 @@ in `matrix.c`). It blinks a few times after `H` or `S`, in static mode.
 
 ## Rules worth knowing
 
-- **Display commands take over from the boot demo.** `S G X B P M V` stop the power-up
-  animation, even if their arguments are rejected. `H D Z ? I` leave it running, so a
-  dashboard can connect and watch.
+- **Display commands take over from the boot demo and from auto-show.** `S G X B P M V A`
+  stop the power-up animation and keep auto-show from switching modes, even if their
+  arguments are rejected; `A auto` hands the display back. `H D Z ? I` leave both running, so
+  a dashboard can connect and watch.
+- **Animations need pov or sim mode.** `A` works in any mode, but only pov and sim scan the
+  volume; in static mode the reply says so.
 - **Lines are short.** A line longer than the firmware's buffer (`LINE_MAX` in
   `commands.c`) is rejected with `ERR line too long`.
 - **Stale input is dropped.** A partial line followed by silence (`LINE_IDLE_RESET_US`) is
