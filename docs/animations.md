@@ -2,9 +2,8 @@
 
 The display can play animated volumes: a candle, a big fire, a beating heart, fireworks,
 letters and more. They are made on the PC by **voxelgen** (`tools/voxelgen`) and saved as C
-header files in
-[`vmoji-fw/animations/`](../vmoji-fw/animations), one per animation, which the firmware
-compiles in. When the rotor spins up, the board plays them on its own.
+header files in [`vmoji-fw/animations/`](../vmoji-fw/animations), one per animation, which
+the firmware compiles in. When the rotor spins up, the board plays them on its own.
 
 ```mermaid
 flowchart LR
@@ -56,7 +55,7 @@ On the display:
 POV at full speed has not been tried on this hardware yet ([Bring-up](bring-up.md)), so start
 with the calibration still: `M pov`, then `A calib` (it is first in the playlist, `A 0`).
 
-**Before you flash anything filled** (the heart, the morph), the LED series resistors must be
+**Before you flash anything filled** (the heart, the morph, the fire), the LED series resistors must be
 in place: several animations light up to half the volume, and up to 8 LEDs share a column pin
 at once.
 
