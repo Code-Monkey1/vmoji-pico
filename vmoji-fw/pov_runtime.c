@@ -35,21 +35,23 @@ static volatile bool g_display_active;
 static volatile bool g_fifo_overflow;
 static bool g_fifo_ovf_logged;
 
-static void fifo_try_push(uint32_t cmd)
+/* Returns false if the word was dropped. */
+static bool fifo_try_push(uint32_t cmd)
 {
     if (multicore_fifo_wready()) {
         multicore_fifo_push_blocking(cmd);
-        return;
+        return true;
     }
     /* FIFO full: still publish stop via flag; count overflow. */
     g_fifo_overflow = true;
     for (int i = 0; i < 64; i++) {
         if (multicore_fifo_wready()) {
             multicore_fifo_push_blocking(cmd);
-            return;
+            return true;
         }
         tight_loop_contents();
     }
+    return false;
 }
 
 static void plat_copy(void *dst, const void *src, size_t n)
@@ -72,14 +74,18 @@ static void plat_signal_start(const PovScanStart *start)
     g_core1_period_us = start->period_us;
     g_core1_edge_us = start->edge_us;
     __dmb();
-    fifo_try_push(core1_start_word(start->slot, start->gen));
+    if (!fifo_try_push(core1_start_word(start->slot, start->gen))) {
+        /* Core 1 will never see this revolution: count it as skipped, or
+         * core 0 would keep protecting a slot core 1 never received. */
+        pov_service_release_scan(&g_svc, start->gen);
+    }
 }
 
 static void plat_signal_stop(void)
 {
     g_core1_stop = true;
     __dmb();
-    fifo_try_push(CORE1_CMD_STOP);
+    (void)fifo_try_push(CORE1_CMD_STOP); /* g_core1_stop above still stops it */
 }
 
 static void plat_note_scan(void)

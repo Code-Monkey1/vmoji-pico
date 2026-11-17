@@ -9,8 +9,27 @@
 /* Off-stack bake scratch: VolumeScanlist is ~3KB; Pico default stack is often 2KB. */
 static VolumeScanlist g_bake_scratch;
 
+/*
+ * True when core 1 has finished every revolution except perhaps the newest.
+ * Core 1 handles START words in order, so this means no older revolution's
+ * slot is still being read: only busy_slot can be.
+ */
+static bool older_revolutions_released(const PovService *svc)
+{
+    uint32_t start = svc->start_gen;
+    uint32_t done = svc->done_gen;
+    return done == start || done == ((start - 1u) & CORE1_GEN_MASK);
+}
+
 static void bake_active_content(PovService *svc)
 {
+    /* Two STARTs in flight (core 1 still on revolution N-1 when N was
+     * signalled): N-1's slot is busy_slot ^ 1, the one a bake would write.
+     * Core 1 aborts N-1 within microseconds of N's START, so just try again on
+     * the next pass rather than wait here. */
+    if (!older_revolutions_released(svc)) {
+        return;
+    }
     VolumeFrame *frame = volume_inactive(&svc->volume);
     const AnimClip *clip = anim_player_clip(&svc->player);
     if (clip != NULL) {

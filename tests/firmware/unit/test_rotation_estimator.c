@@ -74,12 +74,19 @@ int main(void)
     rotation_estimator_note_edge(&fast, 4000000ull + 1000ull);
     rotation_estimator_note_edge(&fast, 4000000ull + 1000ull + 25000ull);
     TEST_CHECK_EQ_U32(fast.period_us, 25000u);
-    /* After a sync loss the next spin-up seeds afresh too. */
-    TEST_CHECK(rotation_estimator_check_loss(&fast, 4026000ull + ROT_EST_SYNC_LOSS_US + 1ull));
-    uint64_t back = 5000000ull;
-    rotation_estimator_note_edge(&fast, back);
-    rotation_estimator_note_edge(&fast, back + 50000ull);
-    TEST_CHECK_EQ_U32(fast.period_us, 50000u);
+    /* A 300 ms dropout at speed: the gap is averaged in, not adopted (a
+     * single sample can't be told from a hand-speed period). */
+    RotationEstimator drop;
+    rotation_estimator_init(&drop, ROTATION_SIM_PERIOD_US);
+    uint64_t td = 1000000ull;
+    for (int i = 0; i < 5; i++) {
+        rotation_estimator_note_edge(&drop, td);
+        td += 43000ull;
+    }
+    td += 300000ull - 43000ull;
+    TEST_CHECK(rotation_estimator_check_loss(&drop, td - 1000ull));
+    rotation_estimator_note_edge(&drop, td);
+    TEST_CHECK_EQ_U32(drop.period_us, (43000u * 3u + 300000u) / 4u);
 
     return test_finish("rotation_estimator");
 }

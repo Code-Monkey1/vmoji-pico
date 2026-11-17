@@ -71,9 +71,11 @@ bool rotation_estimator_check_loss(RotationEstimator *e, uint64_t now_us)
     if (e->last_edge_us != 0 &&
         (now_us - e->last_edge_us) > ROT_EST_SYNC_LOSS_US) {
         e->sync_ok = false;
-        /* The rotor may come back at another speed: let its first period
-         * replace the stale estimate instead of being averaged with it. */
-        e->seeded = false;
+        /* Deliberately not re-seeded here. The first edge after a loss gives
+         * the gap since the last pulse, which is a real period when the rotor
+         * is turned by hand (docs/bring-up.md) but a dropout after an IR
+         * glitch at speed; one sample can't tell them apart, so it is averaged
+         * in (EMA) rather than trusted. Mode changes re-seed (reset). */
         return true;
     }
     return false;

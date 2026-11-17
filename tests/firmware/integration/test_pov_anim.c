@@ -30,6 +30,10 @@ static void rev(FakePlatformState *st, PovService *svc)
 {
     RotationSnapshot snap = {.period_us = 50000, .rev_count = 1, .rpm = 1200,
                              .sync_ok = true, .sim = true, .edge_us = 0};
+    /* Core 1 finishes the previous turn as the next index pulse arrives. */
+    if (st->start_count > 0) {
+        pov_service_release_scan(svc, st->last_gen);
+    }
     fake_platform_push_rev(st, &snap);
     pov_service_service(svc);
 }

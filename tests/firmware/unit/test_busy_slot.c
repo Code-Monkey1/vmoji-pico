@@ -81,5 +81,25 @@ int main(void)
     pov_service_release_scan(&svc, st.last_gen);
     TEST_CHECK(!pov_service_scan_busy(&svc));
 
+    /* Two revolutions in flight (core 1 has not released N-1 when N starts):
+     * N-1's slot is the one a bake would pick, so the bake waits. */
+    uint32_t g1;
+    fake_platform_push_rev(&st, &snap);
+    pov_service_service(&svc); /* N-1 starts */
+    g1 = st.last_gen;
+    fake_platform_push_rev(&st, &snap);
+    pov_service_request_rebake(&svc);
+    pov_service_service(&svc); /* N starts on the new bake's slot? no: bake deferred */
+    uint8_t in_flight_old = (uint8_t)(pov_service_busy_slot(&svc) ^ 1u);
+    memcpy(&svc.lists[in_flight_old], &poison, sizeof(poison));
+    pov_service_request_rebake(&svc);
+    pov_service_service(&svc);
+    TEST_CHECK(memcmp(&svc.lists[in_flight_old], &poison, sizeof(poison)) == 0);
+    /* Core 1 aborts N-1: the deferred bake goes through on the next pass. */
+    pov_service_release_scan(&svc, g1);
+    pov_service_service(&svc);
+    TEST_CHECK(memcmp(&svc.lists[in_flight_old], &poison, sizeof(poison)) != 0);
+    TEST_CHECK_EQ_U32(pov_service_display_list(&svc), in_flight_old);
+
     return test_finish("busy_slot");
 }
