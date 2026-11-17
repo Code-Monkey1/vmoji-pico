@@ -74,6 +74,12 @@ int main(void)
     rotation_estimator_note_edge(&fast, 4000000ull + 1000ull);
     rotation_estimator_note_edge(&fast, 4000000ull + 1000ull + 25000ull);
     TEST_CHECK_EQ_U32(fast.period_us, 25000u);
+    /* After a sync loss the next spin-up seeds afresh too. */
+    TEST_CHECK(rotation_estimator_check_loss(&fast, 4026000ull + ROT_EST_SYNC_LOSS_US + 1ull));
+    uint64_t back = 5000000ull;
+    rotation_estimator_note_edge(&fast, back);
+    rotation_estimator_note_edge(&fast, back + 50000ull);
+    TEST_CHECK_EQ_U32(fast.period_us, 50000u);
 
     return test_finish("rotation_estimator");
 }

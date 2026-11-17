@@ -14,6 +14,8 @@ typedef struct {
     int note_scan_count;
     uint32_t last_period_us;
     uint32_t last_edge_us;
+    uint8_t last_slot;
+    uint32_t last_gen;
     const VolumeScanlist *last_list;
 
     bool pending_rev;

@@ -30,7 +30,6 @@ static unsigned g_clip_rejects;
 static Autoshow g_autoshow;
 static volatile uint32_t g_core1_period_us = ROTATION_SIM_PERIOD_US;
 static volatile uint32_t g_core1_edge_us;
-static volatile const VolumeScanlist *g_core1_list_ptr;
 static volatile bool g_core1_stop = true;
 static volatile bool g_display_active;
 static volatile bool g_fifo_overflow;
@@ -63,14 +62,17 @@ static void plat_blank(void)
     pio_scan_blank();
 }
 
-static void plat_signal_start(uint32_t period_us, uint32_t edge_us, const VolumeScanlist *list)
+static void plat_signal_start(const PovScanStart *start)
 {
     g_core1_stop = false;
-    g_core1_period_us = period_us;
-    g_core1_edge_us = edge_us;
-    g_core1_list_ptr = list;
+    /* Period and edge travel in shared variables: if a newer start overwrites
+     * them mid-read, the scan's timing is off for one turn, nothing worse. The
+     * slot and generation travel in the FIFO word itself (core1_cmd.h), so
+     * core 1 never scans one slot while reporting another. */
+    g_core1_period_us = start->period_us;
+    g_core1_edge_us = start->edge_us;
     __dmb();
-    fifo_try_push(CORE1_CMD_START);
+    fifo_try_push(core1_start_word(start->slot, start->gen));
 }
 
 static void plat_signal_stop(void)
@@ -143,12 +145,19 @@ static bool core1_abort_check(void)
 static void core1_entry(void)
 {
     while (true) {
-        uint32_t cmd = multicore_fifo_pop_blocking();
+        uint32_t word = multicore_fifo_pop_blocking();
+        uint32_t cmd = core1_word_cmd(word);
+        uint32_t gen = core1_word_gen(word);
 
+        /* Every START popped is released exactly once, with its own
+         * generation, whether it is scanned or skipped. STOP scans nothing,
+         * so it releases nothing. */
         if (cmd == CORE1_CMD_STOP || g_core1_stop) {
             pio_scan_blank();
             g_display_active = false;
-            pov_service_release_scan(&g_svc);
+            if (cmd == CORE1_CMD_START) {
+                pov_service_release_scan(&g_svc, gen);
+            }
             continue;
         }
 
@@ -156,25 +165,18 @@ static void core1_entry(void)
             continue;
         }
 
-        if (g_core1_stop) {
-            pio_scan_blank();
-            g_display_active = false;
-            pov_service_release_scan(&g_svc);
-            continue;
-        }
-
         uint32_t period_us = g_core1_period_us;
         uint32_t edge_us = g_core1_edge_us;
-        const VolumeScanlist *list = (const VolumeScanlist *)g_core1_list_ptr;
+        const VolumeScanlist *list = pov_service_list(&g_svc, core1_word_slot(word));
         if (list == NULL || period_us == 0) {
-            pov_service_release_scan(&g_svc);
+            pov_service_release_scan(&g_svc, gen);
             continue;
         }
 
         g_display_active = true;
         bool finished = pio_scan_run_rev(list, period_us, edge_us, &core1_abort_check);
         g_display_active = false;
-        pov_service_release_scan(&g_svc);
+        pov_service_release_scan(&g_svc, gen);
 
         if (!finished) {
             /* Pending FIFO word (START/STOP) — loop to pop it. */
@@ -209,7 +211,6 @@ void pov_runtime_init(void)
     pov_service_set_clips(&g_svc, g_clips, g_clip_count);
     autoshow_init(&g_autoshow, AUTOSHOW_AT_BOOT != 0);
     g_core1_period_us = ROTATION_SIM_PERIOD_US;
-    g_core1_list_ptr = NULL;
     g_core1_stop = true;
     g_display_active = false;
     g_fifo_overflow = false;
@@ -262,6 +263,18 @@ void pov_runtime_report_animations(void)
     snprintf(line, sizeof(line), "animations: %u loaded, %u rejected", (unsigned)g_clip_count,
              g_clip_rejects);
     telemetry_log(line);
+    /* Say why, for each reject: parsing again is cheap next to a boot. */
+    for (unsigned i = 0; g_clip_rejects > 0 && i < kAnimBlobCount; i++) {
+        AnimClip probe;
+        AnimStatus st = animation_parse(kAnimBlobs[i].data, kAnimBlobs[i].size, &probe);
+        if (st != ANIM_OK) {
+            snprintf(line, sizeof(line), "animation %u rejected: %s", i, animation_status_str(st));
+            telemetry_log(line);
+        } else if (i >= POV_MAX_CLIPS) {
+            snprintf(line, sizeof(line), "animation %u skipped: over POV_MAX_CLIPS", i);
+            telemetry_log(line);
+        }
+    }
 }
 
 void pov_runtime_autoshow_service(void)

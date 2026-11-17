@@ -60,7 +60,7 @@ int main(void)
 
     /* First revolution: starts on the old content, then bakes frame 0. */
     rev(&st, &svc);
-    pov_service_release_scan(&svc);
+    pov_service_release_scan(&svc, st.last_gen);
     const VolumeScanlist *shown = pov_service_list(&svc, pov_service_display_list(&svc));
     /* Frame 0: one voxel, column 7 (weight 7): 7 steps lit. */
     TEST_CHECK_EQ_U32(list_word_count(shown), volume_codec_col_weight(7));
@@ -79,7 +79,7 @@ int main(void)
     TEST_CHECK_EQ_U32(pov_service_display_list(&svc), (uint8_t)(busy ^ 1u));
     shown = pov_service_list(&svc, pov_service_display_list(&svc));
     TEST_CHECK_EQ_U32(list_word_count(shown), volume_codec_col_weight(0));
-    pov_service_release_scan(&svc);
+    pov_service_release_scan(&svc, st.last_gen);
 
     /* Selecting a built-in volume stops the animation. */
     pov_service_set_volume(&svc, 2);

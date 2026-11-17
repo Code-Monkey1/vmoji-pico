@@ -391,6 +391,13 @@ static bool cmd_anim(const char *args, char *ack, size_t ack_size)
         }
         return true;
     }
+
+    /* Everything but the listing changes what is shown: take the display over
+     * first, like the other display verbs (the listing is a query, so a
+     * dashboard can ask without switching auto-show off). */
+    if (g_deps.host_takeover != NULL) {
+        g_deps.host_takeover();
+    }
     if (args_are_word(args, "auto")) {
         if (g_deps.autoshow_enable != NULL) {
             g_deps.autoshow_enable();
@@ -488,7 +495,7 @@ static const struct {
     {'Z', cmd_reset_counters, false},
     {'M', cmd_mode, true},
     {'V', cmd_volume, true},
-    {'A', cmd_anim, true},
+    {'A', cmd_anim, false}, /* takes over itself, except for the listing */
     {'?', cmd_query, false},
     {'I', cmd_identity, false},
 };

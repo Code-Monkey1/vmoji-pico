@@ -21,10 +21,11 @@
 //   ?               report the current configuration
 //   I               report firmware version and unique board id
 //
-// Verbs that change what is shown (S G X B P M V A) take the display over from
-// the boot demo and from auto-show first, even if their arguments are then
-// rejected: the host has made its intent plain. Queries and tuning (H D Z ? I)
-// leave both running, so a dashboard can connect (it sends I) and watch.
+// Verbs that change what is shown (S G X B P M V, and A except its listing)
+// take the display over from the boot demo and from auto-show first, even if
+// their arguments are then rejected: the host has made its intent plain.
+// Queries and tuning (H D Z ? I, `A` and `A ?`) leave both running, so a
+// dashboard can connect (it sends I) and watch.
 
 #ifndef VMOJI_COMMANDS_H
 #define VMOJI_COMMANDS_H

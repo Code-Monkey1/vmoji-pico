@@ -42,12 +42,18 @@ static void apply_mask(uint32_t word)
 }
 
 /* Spin until the 32-bit microsecond clock reaches `target_us`. Returns at once
- * if it already has (a late step is shortened, never shifted). */
-static void wait_until_us(uint32_t target_us)
+ * if it already has (a late step is shortened, never shifted). Returns false
+ * as soon as abort_check fires, so a new revolution is not kept waiting for
+ * the end of the current step. */
+static bool wait_until_us(uint32_t target_us, bool (*abort_check)(void))
 {
     while (!scan_timing_reached(time_us_32(), target_us)) {
+        if (abort_check && abort_check()) {
+            return false;
+        }
         tight_loop_contents();
     }
+    return true;
 }
 
 void pio_scan_init(void)
@@ -104,11 +110,18 @@ bool pio_scan_run_rev(const VolumeScanlist *list, uint32_t period_us, uint32_t e
         uint32_t end = scan_timing_step_start(edge_us, period_us, i + 1u, count);
         /* Blank for the settle time at the start of each step, as before, so
          * the previous word cannot ghost into this one. If settle_us is longer
-         * than a step (over ~7000 RPM at 48 slices), steps go dark. */
+         * than a step (over ~7000 RPM at 48 slices), each word only flashes
+         * briefly, late, inside the next step's window. */
         apply_mask(g_blank);
-        wait_until_us(start + settle_us);
+        if (!wait_until_us(start + settle_us, abort_check)) {
+            apply_mask(g_blank);
+            return false;
+        }
         apply_mask(list->steps[i]);
-        wait_until_us(end);
+        if (!wait_until_us(end, abort_check)) {
+            apply_mask(g_blank);
+            return false;
+        }
     }
 
     apply_mask(g_blank);

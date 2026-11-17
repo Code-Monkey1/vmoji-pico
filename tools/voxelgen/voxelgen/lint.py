@@ -18,14 +18,18 @@ from .volume import Animation, fill_ratio, neighbours_lit
 #: Fill above this is a warning: a mostly-lit volume is a glowing blob, and
 #: it draws the most current (see docs/animations.md).
 MAX_FILL = 0.6
-#: Frames shorter than this show for less than a revolution at ordinary speeds;
-#: the firmware then skips frames.
+#: Frames shorter than a revolution are skipped (a turn is ~43 ms at 1400
+#: RPM, so even the built-ins skip some); below this most of them would be.
 MIN_FRAME_MS = 20
 #: Isolated voxels (no lit neighbour) above this share of the lit ones read as
 #: speckle: usually a feature thinner than the voxel grid.
 MAX_ISOLATED = 0.25
 #: The firmware embeds every playlist file in flash; keep well under its 2 MB.
 MAX_TOTAL_BYTES = 768 * 1024
+#: Most animations the firmware loads (POV_MAX_CLIPS in vmoji-fw/pov_runtime.c).
+MAX_CLIPS = 32
+#: Names the `A` command reads as keywords, so a clip with one can't be chosen by name.
+RESERVED_NAMES = {"all", "auto", "off", "?"}
 
 
 @dataclass(frozen=True)
@@ -46,6 +50,9 @@ def lint(anim: Animation, geometry: DisplayGeometry) -> list[Finding]:
     def warn(msg: str) -> None:
         found.append(Finding("warning", msg))
 
+    if anim.name in RESERVED_NAMES or anim.name[0].isdigit():
+        error(f"name {anim.name!r} can't be picked by name with the A command "
+              "(a keyword, or starts with a digit)")
     if not anim.matches(geometry):
         error(f"shape {anim.frames.shape[1:]} (slices, cols, rows) does not match the "
               f"firmware's {(geometry.slices, geometry.cols, geometry.rows)}")

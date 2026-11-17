@@ -360,8 +360,14 @@ int main(void)
     TEST_CHECK_EQ_INT(g_ack_lines, 4); /* three ANIM lines and the summary */
     TEST_CHECK(strcmp(g_last_ack, "OK 3 anims, playing 0 calib") == 0);
     g_ack_lines = 0;
+    takeovers = g_takeover_count;
     feed_line("A");
     TEST_CHECK_EQ_INT(g_ack_lines, 4);
+    TEST_CHECK_EQ_INT(g_takeover_count, takeovers); /* the listing is a query */
+    feed_line("A ?");
+    TEST_CHECK_EQ_INT(g_takeover_count, takeovers);
+    feed_line("A 9"); /* rejected, but still a takeover */
+    TEST_CHECK_EQ_INT(g_takeover_count, takeovers + 1);
     /* A hands the display back to auto-show after the takeover it implies. */
     takeovers = g_takeover_count;
     feed_line("A auto");

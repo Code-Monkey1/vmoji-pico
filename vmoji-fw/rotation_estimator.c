@@ -71,6 +71,9 @@ bool rotation_estimator_check_loss(RotationEstimator *e, uint64_t now_us)
     if (e->last_edge_us != 0 &&
         (now_us - e->last_edge_us) > ROT_EST_SYNC_LOSS_US) {
         e->sync_ok = false;
+        /* The rotor may come back at another speed: let its first period
+         * replace the stale estimate instead of being averaged with it. */
+        e->seeded = false;
         return true;
     }
     return false;

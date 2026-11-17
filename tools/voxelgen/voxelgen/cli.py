@@ -92,7 +92,8 @@ def cmd_preview(args: argparse.Namespace) -> int:
     sheet = Path(f"{stem}-sheet.png")
     preview.contact_sheet(anim, g).save(sheet)
     slices = Path(f"{stem}-slices.png")
-    preview.slices_image(anim.frames[args.frame]).save(slices)
+    frame = min(max(args.frame, 0), len(anim.frames) - 1)
+    preview.slices_image(anim.frames[frame]).save(slices)
     wrote += [sheet, slices]
     for p in wrote:
         print("wrote", p)
@@ -142,6 +143,9 @@ def cmd_check(args: argparse.Namespace) -> int:
         for finding in lint.lint(anim, g):
             print(f"{finding.level}: {entry}: {finding.message}")
             errors += finding.level == "error"
+    if len(names) > lint.MAX_CLIPS:
+        print(f"error: {len(names)} animations, the firmware loads at most {lint.MAX_CLIPS}")
+        errors += 1
     if total > lint.MAX_TOTAL_BYTES:
         print(f"error: playlist is {total} bytes, over {lint.MAX_TOTAL_BYTES}")
         errors += 1
@@ -154,15 +158,24 @@ def cmd_text(args: argparse.Namespace) -> int:
     g = _geometry(args)
     sampler = Sampler(g, FINE)
     frames = []
+    if args.frame_ms <= 0 or args.hold_ms <= 0:
+        raise SystemExit("--frame-ms and --hold-ms must be positive")
     if args.mode == "scroll":
         image = font.text_bitmap(args.text)
+        if image.shape[1] <= g.cols:  # pad, or a short text shows twice side by side
+            pad = np.zeros((image.shape[0], g.cols + 1 - image.shape[1]), dtype=bool)
+            image = np.concatenate([image, pad], axis=1)
         for i in range(image.shape[1]):
             cols = np.arange(i, i + g.cols) % image.shape[1]
             frames.append(sampler.frame(card(image[:, cols], g, args.angle, top_row=1)))
     else:  # one character at a time, on a turning card
         per = max(1, args.hold_ms // args.frame_ms)
-        for i in range(per * len(args.text)):
-            angle = args.angle + i * args.turn_deg
+        n = per * len(args.text)
+        turn = args.turn_deg
+        if turn is None:  # about 7.5 degrees a frame, rounded to whole turns per loop
+            turn = max(1, round(n * 7.5 / 360)) * 360.0 / n
+        for i in range(n):
+            angle = args.angle + i * turn
             ch = font.glyph(args.text[i // per])
             frames.append(sampler.frame(card(ch, g, angle, top_row=1)))
     anim = Animation(args.name, np.stack(frames), args.frame_ms)
@@ -242,7 +255,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--angle", type=float, default=0.0, help="card direction, degrees")
     p.add_argument("--frame-ms", type=int, default=90)
     p.add_argument("--hold-ms", type=int, default=600, help="spin mode: time per character")
-    p.add_argument("--turn-deg", type=float, default=7.5, help="spin mode: turn per frame")
+    p.add_argument("--turn-deg", type=float,
+                   help="spin mode: turn per frame (default: about 7.5, adjusted so the "
+                        "loop is whole turns)")
     p.add_argument("--out", help="output .vma (default: vmoji-fw/animations/NAME.vma)")
     p.set_defaults(fn=cmd_text)
 

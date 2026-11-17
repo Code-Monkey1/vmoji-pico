@@ -150,7 +150,8 @@ and the docstring there has the command line.
 
 ### Python scenes
 
-Each built-in is a few lines in [`animations.py`](../tools/voxelgen/voxelgen/animations.py).
+Each built-in is a few lines in [`animations.py`](../tools/voxelgen/voxelgen/animations.py);
+add yours there too (the CLI knows the animations that module registers).
 A scene is a *field*: a function from points in scene space to lit / not lit (or a coverage
 between 0 and 1). Scene space is a cylinder of radius 1 and height 2 around the z axis, z up,
 angles counter-clockwise from the index seen from above.

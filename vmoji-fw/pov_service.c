@@ -1,5 +1,6 @@
 #include "pov_service.h"
 
+#include "core1_cmd.h"
 #include "geometry.h"
 #include "volumes_builtin.h"
 
@@ -21,7 +22,7 @@ static void bake_active_content(PovService *svc)
 
     /* Never overwrite the slot core1 may still be scanning. */
     uint8_t slot;
-    if (svc->scan_busy) {
+    if (pov_service_scan_busy(svc)) {
         slot = (uint8_t)(svc->busy_slot ^ 1u);
     } else {
         slot = (uint8_t)(svc->display_list ^ 1u);
@@ -48,7 +49,8 @@ void pov_service_init(PovService *svc, const PovPlatform *plat)
     volume_init(&svc->volume);
     svc->display_list = 0;
     svc->busy_slot = 0;
-    svc->scan_busy = false;
+    svc->start_gen = 0;
+    svc->done_gen = 0;
     svc->rebake_needed = true;
     svc->display_active = false;
     svc->core_stop = true;
@@ -151,9 +153,9 @@ const AnimPlayer *pov_service_player(const PovService *svc)
     return &svc->player;
 }
 
-void pov_service_release_scan(PovService *svc)
+void pov_service_release_scan(PovService *svc, uint32_t gen)
 {
-    svc->scan_busy = false;
+    svc->done_gen = gen & CORE1_GEN_MASK;
 }
 
 void pov_service_service(PovService *svc)
@@ -181,9 +183,15 @@ void pov_service_service(PovService *svc)
         svc->core_stop = false;
         svc->display_active = true;
         svc->busy_slot = svc->display_list;
-        svc->scan_busy = true;
-        svc->plat->signal_start(snap.period_us, snap.edge_us,
-                                &svc->lists[svc->display_list]);
+        svc->start_gen = (svc->start_gen + 1u) & CORE1_GEN_MASK;
+        PovScanStart start = {
+            .period_us = snap.period_us,
+            .edge_us = snap.edge_us,
+            .slot = svc->busy_slot,
+            .list = &svc->lists[svc->busy_slot],
+            .gen = svc->start_gen,
+        };
+        svc->plat->signal_start(&start);
         svc->plat->note_scan();
     }
 
@@ -221,7 +229,7 @@ uint8_t pov_service_busy_slot(const PovService *svc)
 
 bool pov_service_scan_busy(const PovService *svc)
 {
-    return svc->scan_busy;
+    return svc->done_gen != svc->start_gen;
 }
 
 const VolumeScanlist *pov_service_list(const PovService *svc, uint8_t index)

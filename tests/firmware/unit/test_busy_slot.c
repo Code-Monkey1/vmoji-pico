@@ -58,7 +58,27 @@ int main(void)
     TEST_CHECK(memcmp(&svc.lists[busy], &poison, sizeof(poison)) == 0);
     TEST_CHECK(memcmp(&svc.lists[new_display], &poison, sizeof(poison)) != 0);
 
-    pov_service_release_scan(&svc);
+    pov_service_release_scan(&svc, st.last_gen);
+    TEST_CHECK(!pov_service_scan_busy(&svc));
+
+    /* A late release for an older revolution must not free the slot of the
+     * one in progress: core 1 finishing revolution N-1 after core 0 started
+     * revolution N happens on about half the turns. */
+    uint32_t old_gen = st.last_gen;
+    fake_platform_push_rev(&st, &snap);
+    pov_service_service(&svc);
+    TEST_CHECK(st.last_gen != old_gen);
+    uint8_t scanning = pov_service_busy_slot(&svc);
+    memcpy(&svc.lists[scanning], &poison, sizeof(poison));
+    pov_service_release_scan(&svc, old_gen); /* stale */
+    TEST_CHECK(pov_service_scan_busy(&svc));
+    for (int i = 0; i < 3; i++) { /* frequent rebakes, as an animation does */
+        pov_service_request_rebake(&svc);
+        pov_service_service(&svc);
+    }
+    TEST_CHECK(memcmp(&svc.lists[scanning], &poison, sizeof(poison)) == 0);
+    TEST_CHECK_EQ_U32(pov_service_display_list(&svc), (uint8_t)(scanning ^ 1u));
+    pov_service_release_scan(&svc, st.last_gen);
     TEST_CHECK(!pov_service_scan_busy(&svc));
 
     return test_finish("busy_slot");

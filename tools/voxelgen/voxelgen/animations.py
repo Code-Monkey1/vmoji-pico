@@ -225,7 +225,9 @@ def alphabet() -> Spec:
     """Letters and digits, one at a time, on a card that keeps turning."""
     frame_ms = 100
     per_glyph = 6
-    turn_deg_per_frame = 360.0 / (per_glyph * 8)  # a full turn every 8 glyphs
+    # Five whole turns over the loop (about one per 7 glyphs): a fractional
+    # count would make the card jump, and flip the side it reads from, at the seam.
+    turn_deg_per_frame = 5 * 360.0 / (per_glyph * len(ALPHABET))
 
     def make(geometry: DisplayGeometry, i: int) -> np.ndarray:
         ch = ALPHABET[(i // per_glyph) % len(ALPHABET)]

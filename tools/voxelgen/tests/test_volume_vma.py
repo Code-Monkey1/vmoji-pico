@@ -129,3 +129,14 @@ def test_fill_ratio():
     f = np.zeros((2, 12, 8, 8), dtype=bool)
     f[1] = True
     assert list(fill_ratio(f)) == [0.0, 1.0]
+
+
+@pytest.mark.parametrize("offset, value", [(12, 0), (13, 0), (14, 0), (16, 0xC3), (16, 0x01)])
+def test_vma_bad_fields_raise_vma_error(offset, value):
+    """Fields the firmware rejects are a VmaError here too, never a crash."""
+    blob = bytearray(vma.to_bytes(Animation("demo", random_frames())))
+    blob[offset] = value
+    if offset in (12, 13):
+        blob[12] = blob[13] = 0
+    with pytest.raises(vma.VmaError):
+        vma.from_bytes(recrc(bytes(blob)))

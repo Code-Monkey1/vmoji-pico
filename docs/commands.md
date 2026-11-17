@@ -47,10 +47,10 @@ in `matrix.c`). It blinks a few times after `H` or `S`, in static mode.
 
 ## Rules worth knowing
 
-- **Display commands take over from the boot demo and from auto-show.** `S G X B P M V A`
-  stop the power-up animation and keep auto-show from switching modes, even if their
-  arguments are rejected; `A auto` hands the display back. `H D Z ? I` leave both running, so
-  a dashboard can connect and watch.
+- **Display commands take over from the boot demo and from auto-show.** `S G X B P M V`
+  and `A` (except its listing) stop the power-up animation and keep auto-show from switching
+  modes, even if their arguments are rejected; `A auto` hands the display back. `H D Z ? I`
+  and `A ?` leave both running, so a dashboard can connect and watch.
 - **Animations need pov or sim mode.** `A` works in any mode, but only pov and sim scan the
   volume; in static mode the reply says so.
 - **Lines are short.** A line longer than the firmware's buffer (`LINE_MAX` in

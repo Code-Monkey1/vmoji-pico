@@ -1,6 +1,6 @@
 // Core-0 POV service FSM, injectable for host tests.
 //
-// Multicore / PIO live in pov_runtime.c behind PovPlatform hooks.
+// Multicore and the scanner live in pov_runtime.c behind PovPlatform hooks.
 
 #ifndef VMOJI_POV_SERVICE_H
 #define VMOJI_POV_SERVICE_H
@@ -20,15 +20,25 @@
 extern "C" {
 #endif
 
+/** One revolution handed to core 1. */
+typedef struct {
+    uint32_t period_us;
+    /** The index edge's timestamp (RotationSnapshot.edge_us): the scan is
+     * scheduled from it, not from when the start is signalled. */
+    uint32_t edge_us;
+    /** Slot of svc->lists to scan, and that slot's address. */
+    uint8_t slot;
+    const VolumeScanlist *list;
+    /** Revolution number (masked by CORE1_GEN_MASK); core 1 hands it back to
+     * pov_service_release_scan when it is done with this revolution. */
+    uint32_t gen;
+} PovScanStart;
+
 typedef struct {
     void (*copy)(void *dst, const void *src, size_t n);
     void (*blank)(void);
-    /**
-     * Publish a stable scanlist pointer for core1; must outlive the rev.
-     * edge_us is the index edge's timestamp (RotationSnapshot.edge_us): the
-     * scan is scheduled from it, not from when this call happens.
-     */
-    void (*signal_start)(uint32_t period_us, uint32_t edge_us, const VolumeScanlist *list);
+    /** Hand a revolution to core 1; the list must outlive the revolution. */
+    void (*signal_start)(const PovScanStart *start);
     void (*signal_stop)(void);
     void (*note_scan)(void);
     void (*sync_reset)(void);
@@ -47,7 +57,12 @@ typedef struct {
     VolumeScanlist lists[2];
     uint8_t display_list;   /* latest complete bake */
     uint8_t busy_slot;      /* slot core1 may be reading */
-    bool scan_busy;
+    /* Core 1 is busy while the last revolution started (start_gen, written by
+     * core 0 only) is not the last one it finished (done_gen, written by core
+     * 1 only). One writer each, so a late release for an older revolution can
+     * never mark a newer one finished (it used to clear a shared flag). */
+    volatile uint32_t start_gen;
+    volatile uint32_t done_gen;
     bool rebake_needed;
     bool display_active;
     bool core_stop;
@@ -89,10 +104,11 @@ const AnimPlayer *pov_service_player(const PovService *svc);
 void pov_service_service(PovService *svc);
 
 /**
- * Core1 finished or aborted a rev — free busy_slot for the next bake.
- * Safe to call from core1.
+ * Core 1 finished, aborted or skipped revolution `gen` (PovScanStart.gen):
+ * once it is the latest one started, busy_slot is free for the next bake.
+ * Safe to call from core 1.
  */
-void pov_service_release_scan(PovService *svc);
+void pov_service_release_scan(PovService *svc, uint32_t gen);
 
 RotationSnapshot pov_service_rotation(const PovService *svc);
 bool pov_service_display_active(const PovService *svc);

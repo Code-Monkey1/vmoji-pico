@@ -1,8 +1,8 @@
 """The .vma file: one animation, as the firmware embeds and plays it.
 
 Layout (little-endian). The firmware reader is vmoji-fw/animation.c; the two
-must change together, and the golden vectors in tests/firmware/vectors/ keep
-them honest (see docs/animations.md).
+must change together. The host test test_animations_embedded parses every
+playlist file with the C reader, which keeps them honest (docs/animations.md).
 
     offset size field
     0      4    magic "VMA1"
@@ -78,15 +78,22 @@ def from_bytes(blob: bytes) -> Animation:
     crc = zlib.crc32(data, zlib.crc32(blob[:32])) & 0xFFFFFFFF
     if crc != stored_crc:
         raise VmaError(f"CRC mismatch: stored {stored_crc:08x}, computed {crc:08x}")
+    if frame_ms == 0 or loops == 0:
+        raise VmaError("zero frame time or loop count")
     raw_name = name.split(b"\0", 1)[0]
     if len(raw_name) > NAME_MAX:
         raise VmaError("name is not NUL terminated")
+    if not raw_name or any(b < 0x20 or b > 0x7E for b in raw_name):
+        raise VmaError("name is empty or not printable ASCII")
     frames = np.stack([
         unpack_frame(data[i * frame_bytes:(i + 1) * frame_bytes], slices, cols, rows)
         for i in range(count)
     ])
-    return Animation(name=raw_name.decode("ascii"), frames=frames, frame_ms=frame_ms,
-                     loops=loops)
+    try:
+        return Animation(name=raw_name.decode("ascii"), frames=frames, frame_ms=frame_ms,
+                         loops=loops)
+    except ValueError as exc:  # anything Animation refuses is a bad file here
+        raise VmaError(str(exc)) from exc
 
 
 def write(anim: Animation, path: Path | str) -> Path:

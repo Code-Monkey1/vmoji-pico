@@ -172,8 +172,7 @@ class DisplayGeometry:
             cols=_define(matrix_h, "NB_COL"),
             rows=_define(matrix_h, "NB_ROW"),
             col_weights=tuple(int(v) for v in weights.group(1).split(",") if v.strip()),
-            # Planned firmware constant (docs/animations-plan.md); until it
-            # exists the rotor is taken to turn counter-clockwise.
+            # Counter-clockwise if an older geometry.h lacks the define.
             spin_ccw=bool(_define(geometry_h, "GEOMETRY_SPIN_CCW", default=1)),
         )
 

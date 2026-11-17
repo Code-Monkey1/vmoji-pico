@@ -82,9 +82,13 @@ def _parity_along_z(tris: np.ndarray, res: int, lo: float, h: float) -> np.ndarr
     footprint is a crossing; a cell is inside when an odd number of crossings
     lie below it. Vectorised over all pairs at once.
     """
+    # Rays are nudged off the cell centres by an irrational fraction of a cell,
+    # so a ray never passes exactly through an edge shared by two triangles
+    # (that would count one crossing twice and flip the whole column).
+    nudge = 1e-4 * np.array([np.sqrt(2.0), np.sqrt(3.0)])
     xy = tris[:, :, :2]
-    mn = np.ceil((xy.min(axis=1) - lo) / h - 0.5).astype(int)
-    mx = np.floor((xy.max(axis=1) - lo) / h - 0.5).astype(int)
+    mn = np.ceil((xy.min(axis=1) - lo) / h - 0.5 - nudge).astype(int)
+    mx = np.floor((xy.max(axis=1) - lo) / h - 0.5 - nudge).astype(int)
     mn = np.clip(mn, 0, res)
     mx = np.clip(mx, -1, res - 1)
     w = np.maximum(mx[:, 0] - mn[:, 0] + 1, 0)
@@ -98,11 +102,8 @@ def _parity_along_z(tris: np.ndarray, res: int, lo: float, h: float) -> np.ndarr
     k = np.arange(total) - np.repeat(np.cumsum(counts) - counts, counts)
     i = mn[tri, 0] + k % w[tri]
     j = mn[tri, 1] + k // w[tri]
-    # Nudged off the cell centres by an irrational fraction of a cell, so a ray
-    # never passes exactly through an edge shared by two triangles (that would
-    # count one crossing twice and flip the whole column).
-    px = lo + (i + 0.5 + 1e-4 * np.sqrt(2.0)) * h
-    py = lo + (j + 0.5 + 1e-4 * np.sqrt(3.0)) * h
+    px = lo + (i + 0.5 + nudge[0]) * h
+    py = lo + (j + 0.5 + nudge[1]) * h
     a, b, c = tris[tri, 0], tris[tri, 1], tris[tri, 2]
 
     def edge(p, q):  # 2D cross product: which side of p->q the column is on
@@ -127,7 +128,7 @@ def voxelize(tris: np.ndarray, res: int = 96, extent: float = 1.0) -> np.ndarray
     Ray parity along each of the three axes, then a majority vote: a single
     axis gets stray columns wrong where a ray grazes an edge or the mesh has a
     small hole, but rarely two axes at the same cell. Much faster than the
-    winding number (milliseconds per frame instead of seconds) at 96^3, where a
+    winding number (milliseconds per frame instead of minutes) at 96^3, where a
     cell is a twelfth of the LED pitch.
     """
     lo, h = -extent, 2.0 * extent / res

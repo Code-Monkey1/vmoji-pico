@@ -68,3 +68,10 @@ def test_lint_findings(geom):
     rng = np.random.default_rng(0)
     speckle = Animation("speckle", rng.random((1, 48, 8, 8)) < 0.03)
     assert any("neighbour" in f.message for f in lint.lint(speckle, geom))
+
+
+def test_lint_reserved_names(geom):
+    for name in ("all", "auto", "off", "?", "3d"):
+        anim = Animation(name, np.ones((1, 48, 8, 8), bool))
+        assert any(f.level == "error" and "A command" in f.message
+                   for f in lint.lint(anim, geom)), name

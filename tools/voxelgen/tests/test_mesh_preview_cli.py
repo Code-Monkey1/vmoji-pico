@@ -157,3 +157,16 @@ def test_voxelize_tolerates_a_missing_face(cube_tris):
     grid = mesh.voxelize(open_box, 48)
     centre = grid[20:28, 20:28, 20:28]
     assert centre.mean() > 0.9  # two of three axes still see it as inside
+
+
+def test_cli_text_short_scroll_and_spin_loop(tmp_path):
+    out = tmp_path / "a.vma"
+    assert cli.main(["text", "A", "--name", "a1", "--out", str(out), "--slices", "48"]) == 0
+    anim = vma.read(out)
+    # One copy of the glyph per frame, never two side by side.
+    assert anim.frames[0].any()
+    assert len(anim.frames) == 9  # glyph (6 columns) padded to 9
+    out = tmp_path / "s.vma"
+    assert cli.main(["text", "AB", "--name", "s", "--mode", "spin", "--out", str(out),
+                     "--slices", "48"]) == 0
+    assert len(vma.read(out).frames) == 2 * (600 // 90)

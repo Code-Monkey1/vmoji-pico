@@ -79,10 +79,12 @@ bool anim_player_update(AnimPlayer *p, uint32_t now_ms)
          * longer than the whole playlist) restarts the current clip instead
          * of spinning through many turns. */
         for (unsigned guard = 0; guard <= p->count; guard++) {
-            uint32_t span = clip_ms(c) * c->loops;
-            if (elapsed < span) {
+            /* 64-bit: frames x ms x loops can exceed 32 bits in a legal header. */
+            uint64_t span64 = (uint64_t)clip_ms(c) * c->loops;
+            if (elapsed < span64) {
                 break;
             }
+            uint32_t span = (uint32_t)span64;
             if (guard == p->count) {
                 elapsed = 0;
                 p->start_ms = now_ms;
