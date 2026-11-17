@@ -33,39 +33,58 @@ project(vmoji C CXX ASM)
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
-# One translation unit per job: the scan-out, the UART link, the command
-# grammar, the binary downlink, and the POV / rotation stack.
-add_executable(vmoji
+# One translation unit per job, grouped by area (docs/firmware.md, "Code map").
+# Listed once: the same list gets the warning flags below.
+set(VMOJI_SOURCES
     main.c
-    matrix.c
-    uart_link.c
-    commands.c
-    boot_demo.c
-    telemetry.cpp
-    volume.c
-    volume_codec.c
-    volumes_builtin.c
-    rotation_estimator.c
-    rotation_sync.c
-    ir_debounce.c
-    scan_timing.c
-    pio_scan.c
-    pov_service.c
-    pov_runtime.c
+    display/matrix.c
+    display/boot_demo.c
+    link/uart_link.c
+    link/commands.c
+    link/telemetry.cpp
+    pov/volume.c
+    pov/volume_codec.c
+    pov/volumes_builtin.c
+    rotation/rotation_estimator.c
+    rotation/rotation_sync.c
+    rotation/ir_debounce.c
+    scan/scan_timing.c
+    scan/pio_scan.c
+    scan/pov_service.c
+    scan/pov_runtime.c
+    anim/animation.c
+    anim/anim_player.c
+    anim/autoshow.c
+    anim/animation_table.c
     )
+add_executable(vmoji ${VMOJI_SOURCES})
 
-pico_generate_pio_header(vmoji ${CMAKE_CURRENT_LIST_DIR}/pio_scan.pio)
+# Sources include each other's headers by bare name ("volume.h"), so every area
+# folder is on the include path. MAGIC_FLAGS.h sits at the top.
+set(VMOJI_INCLUDE_DIRS
+    ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/board
+    ${CMAKE_CURRENT_LIST_DIR}/display
+    ${CMAKE_CURRENT_LIST_DIR}/pov
+    ${CMAKE_CURRENT_LIST_DIR}/scan
+    ${CMAKE_CURRENT_LIST_DIR}/anim
+    ${CMAKE_CURRENT_LIST_DIR}/rotation
+    ${CMAKE_CURRENT_LIST_DIR}/link
+    )
+# animations/ is deliberately not on the include path: an animation named like
+# a system header (math, time, string) would shadow it for the whole target.
+# anim/animation_table.c includes "animations/playlist.h" from the root instead.
+target_include_directories(vmoji PRIVATE ${VMOJI_INCLUDE_DIRS})
+
+# The animations are generated C headers in animations/, included through
+# animations/playlist.h by anim/animation_table.c (docs/animations.md). No build
+# step: regenerating them is voxelgen's job, and a header made for another
+# ANGULAR_SLICES stops the compile with a message saying so.
 
 # Warnings on, but only for our own translation units: the SDK and TinyUSB are
 # compiled into this same target and are not warning-clean, so a target-wide
 # flag would bury our own diagnostics in someone else's.
-set_source_files_properties(
-    main.c matrix.c uart_link.c commands.c boot_demo.c telemetry.cpp
-    volume.c volume_codec.c volumes_builtin.c
-    rotation_estimator.c rotation_sync.c ir_debounce.c scan_timing.c
-    pio_scan.c pov_service.c pov_runtime.c
-    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra"
-)
+set_source_files_properties(${VMOJI_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
 # Build provenance, reported at boot. Regenerated at configure time; a dirty or
 # absent git tree degrades to "unknown" rather than failing the build.
@@ -90,13 +109,13 @@ target_include_directories(vmoji PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/vmoji_gener
 # pull in common dependencies
 # hardware_adc drives the RP2040 on-die temperature sensor used by telemetry.
 # pico_unique_id reports the chip serial, which identifies a specific board.
-# pico_multicore / hardware_pio / dma / irq support the POV scanner core.
+# pico_multicore / dma / irq support the POV scanner core. (hardware_pio went
+# with the PIO step pacing: the scan is timer-paced now, see scan_timing.h.)
 target_link_libraries(vmoji
     pico_stdlib
     pico_multicore
     hardware_adc
     hardware_watchdog
-    hardware_pio
     hardware_dma
     hardware_irq
     pico_unique_id

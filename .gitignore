@@ -60,6 +60,9 @@ __pycache__/
 .pytest_cache/
 **/venv/
 
+# voxelgen preview images (tools/voxelgen/voxelgen/preview.py)
+/tools/voxelgen/preview/
+
 # Telemetry captures
 *.vmc
 
@@ -78,3 +81,4 @@ __pycache__/
 # VS Code workspace settings written by the Pico extension (absolute paths).
 # vmoji-fw/.vscode is the tracked project config.
 /.vscode/
+/tools/voxelgen/preview

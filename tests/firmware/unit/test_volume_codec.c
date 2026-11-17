@@ -23,7 +23,7 @@ int main(void)
 {
     volume_codec_init_pins(kCols, kRows);
 
-    TEST_CHECK_EQ_U32(CODEC_STEPS_PER_REV, 768);
+    TEST_CHECK_EQ_U32(CODEC_STEPS_PER_REV, ANGULAR_SLICES * 32u);
     TEST_CHECK_EQ_U32(weight_sum(), CODEC_WEIGHT_SUM);
 
     VolumeFrame empty;

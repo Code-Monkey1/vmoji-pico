@@ -355,7 +355,8 @@ class SimSource:
     SETTLE_US = 5
     ROWS = protocol.MATRIX_SIZE
     LOOP_OVERHEAD_US = 40
-    ROTOR_RPM = 1000  # vmoji-fw/rotation_sync.h ROTATION_SIM_RPM: the nominal build speed
+    # ROTATION_SIM_RPM in vmoji-fw/MAGIC_FLAGS.h: the nominal build speed.
+    ROTOR_RPM = 1000
     # Mode names accepted by `M`, exactly as the firmware spells them.
     _MODE_NAMES = MappingProxyType({mode.name.lower(): mode for mode in protocol.AppMode})
 

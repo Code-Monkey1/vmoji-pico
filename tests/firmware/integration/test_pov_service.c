@@ -49,7 +49,7 @@ int main(void)
     TEST_CHECK_EQ_U32(st.last_period_us, 60000u);
     TEST_CHECK(st.last_list != NULL);
     TEST_CHECK(scanlist_lit_steps(st.last_list) > 0);
-    pov_service_release_scan(&svc);
+    pov_service_release_scan(&svc, st.last_gen);
 
     fake_platform_use_estimator(&st, true);
     fake_time_set(1000000ull);
@@ -58,14 +58,16 @@ int main(void)
     fake_platform_push_edge(&st, 1000000ull);
     pov_service_service(&svc);
     TEST_CHECK(pov_service_display_active(&svc));
-    pov_service_release_scan(&svc);
+    /* Core 1 schedules from the edge's own timestamp, not from "now". */
+    TEST_CHECK_EQ_U32(st.last_edge_us, 1000000u);
+    pov_service_release_scan(&svc, st.last_gen);
 
     fake_time_set(1000000ull + 60000ull);
     fake_platform_push_edge(&st, fake_time_now_us());
     pov_service_service(&svc);
-    pov_service_release_scan(&svc);
+    pov_service_release_scan(&svc, st.last_gen);
 
-    fake_time_advance(ROT_EST_SYNC_LOSS_US + 1ull);
+    fake_time_advance(rotation_estimator_loss_timeout_us(&st.est) + 1ull);
     int blanks_before = st.blank_count;
     int stops_before = st.stop_count;
     pov_service_service(&svc);
@@ -78,17 +80,17 @@ int main(void)
     pov_service_service(&svc);
     TEST_CHECK(st.start_count > starts);
     TEST_CHECK(pov_service_display_active(&svc));
-    pov_service_release_scan(&svc);
+    pov_service_release_scan(&svc, st.last_gen);
 
     /* Telemetry reports the live rotation state, not the one kept from the last pulse. */
     TEST_CHECK(pov_service_rotation(&svc).sync_ok);
-    fake_time_advance(ROT_EST_SYNC_LOSS_US + 1ull);
+    fake_time_advance(rotation_estimator_loss_timeout_us(&st.est) + 1ull);
     pov_service_service(&svc);
     TEST_CHECK(!pov_service_rotation(&svc).sync_ok);
 
     fake_platform_push_edge(&st, fake_time_now_us());
     pov_service_service(&svc);
-    pov_service_release_scan(&svc);
+    pov_service_release_scan(&svc, st.last_gen);
     TEST_CHECK(pov_service_rotation(&svc).sync_ok);
     pov_service_set_mode(&svc, APP_MODE_STATIC);
     TEST_CHECK(!pov_service_rotation(&svc).sync_ok);

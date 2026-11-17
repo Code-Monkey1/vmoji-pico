@@ -28,27 +28,34 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 4. **Orientation:** run the pixel walk (dashboard *Pixel walk* panel, or
    `walk_pixels.py --port /dev/ttyACM0 --step`). The first LED (`r0 c0`) must be the
    physical top-left, then left to right and row by row downwards. If not, fix the order in
-   [`vmoji-fw/board_pins.h`](../vmoji-fw/board_pins.h): `board_row_pins()` if it's upside down,
+   [`vmoji-fw/board/board_pins.h`](../vmoji-fw/board/board_pins.h): `board_row_pins()` if it's upside down,
    `board_col_pins()` if it's mirrored.
 
 ## 2. Simulated POV (no spinning needed)
 
 1. `send "M sim"`, then `send "V 1"` (the asymmetric L).
 2. `send "?"`: expect `mode=sim`, with `rpm` and `period` at the fixed simulated rate
-   (`ROTATION_SIM_RPM`, `ROTATION_SIM_PERIOD_US` in
-   [`vmoji-fw/rotation_sync.h`](../vmoji-fw/rotation_sync.h)).
+   (`ROTATION_SIM_RPM` in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h)).
 3. On a stationary board the slices blur together, but the lit rows should be the bottom
    ones (the L's foot) plus the top one (a marker voxel). Upside down means the row/height
-   flip, `geometry_row_to_z()` in [`vmoji-fw/geometry.h`](../vmoji-fw/geometry.h), is wrong for this
+   flip, `geometry_row_to_z()` in [`vmoji-fw/pov/geometry.h`](../vmoji-fw/pov/geometry.h), is wrong for this
    mount.
 4. Optional, with a logic analyzer on a column GPIO: blank, settle
    (`MATRIX_BLANK_SETTLE_US`), then lit dwell, repeating once per mux step. A step lasts
-   one turn divided by the steps per turn (`CODEC_WEIGHT_SUM` × `ANGULAR_SLICES`).
+   one turn divided by the steps per turn (`CODEC_WEIGHT_SUM` × `ANGULAR_SLICES`), to within
+   a microsecond, and the steps of one turn add up to the turn exactly.
 
 ## 3. Real IR sync
 
 The cable carries the data, so the rotor can't spin at speed during these steps. You make the
 index pulses by hand instead, and watch the *Flags* and *Rotor speed* readouts in the dashboard.
+
+Hand pulses are irregular, which the production firmware treats as noise: it ignores a turn
+more than a quarter off the previous ones unless three in a row agree (see
+[`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). For this section build with
+`ROTATION_HAND_SPIN` set to 1 (in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), or
+`-DROTATION_HAND_SPIN=1`), and set it back to 0 before spinning the rotor for real. Auto-show
+stays off in that build, so the pulses never switch the mode on their own.
 Send the commands first, then open the dashboard: two programs reading one port take bytes from
 each other, and the mode stays set when `send` exits.
 
@@ -60,24 +67,25 @@ each other, and the mode stays set when `send` exits.
    display, whose image means nothing at this speed. No flash at all points to the wiring or
    the beam's alignment. Contact bounce shorter than `IR_REFRACTORY_US` is ignored.
 4. Read the rotor speed, knowing how the firmware treats slow pulses:
-   - gaps longer than `ROT_EST_SYNC_LOSS_US` drop sync, so `SYNC OK` flickers instead of
-     staying on, and the display blanks between pulses;
-   - gaps longer than `ROT_EST_MAX_PERIOD_US` don't count towards the speed, so it stays at its
-     starting value, `ROTATION_SIM_RPM`. The readout flashes that number between "no sync"
-     warnings, and the plot draws it. **It is not a measurement.**
+   - a pause of more than `ROT_EST_LOSS_PERIODS` periods (at least `ROT_EST_LOSS_MIN_US`)
+     drops sync, so an uneven rhythm makes `SYNC OK` flicker and the display blank between
+     pulses;
+   - gaps longer than `ROT_EST_MAX_PERIOD_US` (the 60 RPM floor) don't count towards the
+     speed, so it stays at its starting value, `ROTATION_SIM_RPM`. The readout flashes that
+     number between "no sync" warnings, and the plot draws it. **It is not a measurement.**
 
-   The limits are in [`vmoji-fw/rotation_estimator.h`](../vmoji-fw/rotation_estimator.h). For a real
-   rpm, the pencil has to beat the second limit in a steady rhythm.
-5. Stop the pulses: within `ROT_EST_SYNC_LOSS_US` the display blanks and `SYNC OK` goes out.
+   The limits are in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h). For a real rpm, keep
+   a steady rhythm faster than one pulse a second.
+5. Stop the pulses: within a few periods the display blanks and `SYNC OK` goes out.
 6. The dashboard's *Flags* readout must not show `FIFO OVF` during normal operation.
 
-**At full speed (not tried yet).** The check is that the L looks locked in space, not smeared,
-and upright: foot at the bottom, marker at the top, noting which side it appears on and which
-way its foot points as the angle grows (the angular direction and the +radius side have not been
-verified on a spinning rotor yet). The board boots in `static` and doesn't save its mode, so it
-has to stay powered from `M pov` until it's spinning: send `M pov` and `V 1` with the RX coil
-already powering it, unplug the cable, then spin up. Any power loss on the way returns it to
-`static`.
+**At full speed (not tried yet).** You no longer need the cable: the board boots in `static`
+and auto-show switches to pov mode and the animation playlist once the rotor spins steadily
+([Animations](animations.md)). For the first spin, show the calibration still instead: with the
+RX coil already powering the board, send `M pov` and `A calib`, unplug the cable, then spin up
+(any power loss returns the board to auto-show). Check it against the table in
+[Animations: first time on the real display](animations.md#first-time-on-the-real-display):
+the angular direction and the +radius side have not been verified on a spinning rotor yet.
 
 ## 4. Regression checks
 

@@ -11,18 +11,34 @@ enable_testing()
 
 set(VMOJI_FW_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../vmoji-fw)
 
-add_library(vmoji_host_core STATIC
-    ${VMOJI_FW_ROOT}/volume.c
-    ${VMOJI_FW_ROOT}/volume_codec.c
-    ${VMOJI_FW_ROOT}/volumes_builtin.c
-    ${VMOJI_FW_ROOT}/rotation_estimator.c
-    ${VMOJI_FW_ROOT}/ir_debounce.c
-    ${VMOJI_FW_ROOT}/scan_timing.c
-    ${VMOJI_FW_ROOT}/pov_service.c
-    ${VMOJI_FW_ROOT}/commands.c
-    ${VMOJI_FW_ROOT}/boot_demo.c
+# The firmware's area folders, as in vmoji-fw/CMakeLists.txt (VMOJI_INCLUDE_DIRS).
+set(VMOJI_FW_DIRS
+    ${VMOJI_FW_ROOT}
+    ${VMOJI_FW_ROOT}/board
+    ${VMOJI_FW_ROOT}/display
+    ${VMOJI_FW_ROOT}/pov
+    ${VMOJI_FW_ROOT}/scan
+    ${VMOJI_FW_ROOT}/anim
+    ${VMOJI_FW_ROOT}/rotation
+    ${VMOJI_FW_ROOT}/link
 )
-target_include_directories(vmoji_host_core PUBLIC ${VMOJI_FW_ROOT})
+
+# The SDK-free firmware sources (hardware code is not built for the host).
+add_library(vmoji_host_core STATIC
+    ${VMOJI_FW_ROOT}/pov/volume.c
+    ${VMOJI_FW_ROOT}/pov/volume_codec.c
+    ${VMOJI_FW_ROOT}/pov/volumes_builtin.c
+    ${VMOJI_FW_ROOT}/rotation/rotation_estimator.c
+    ${VMOJI_FW_ROOT}/rotation/ir_debounce.c
+    ${VMOJI_FW_ROOT}/scan/scan_timing.c
+    ${VMOJI_FW_ROOT}/scan/pov_service.c
+    ${VMOJI_FW_ROOT}/link/commands.c
+    ${VMOJI_FW_ROOT}/display/boot_demo.c
+    ${VMOJI_FW_ROOT}/anim/animation.c
+    ${VMOJI_FW_ROOT}/anim/anim_player.c
+    ${VMOJI_FW_ROOT}/anim/autoshow.c
+)
+target_include_directories(vmoji_host_core PUBLIC ${VMOJI_FW_DIRS})
 target_compile_definitions(vmoji_host_core PUBLIC VMOJI_HOST_TEST=1)
 target_compile_options(vmoji_host_core PRIVATE -Wall -Wextra)
 
@@ -32,7 +48,7 @@ add_library(vmoji_test_harness STATIC
 )
 target_include_directories(vmoji_test_harness PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/harness
-    ${VMOJI_FW_ROOT}
+    ${VMOJI_FW_DIRS}
 )
 target_link_libraries(vmoji_test_harness PUBLIC vmoji_host_core)
 
@@ -40,7 +56,7 @@ function(vmoji_add_test name src)
     add_executable(${name} ${src})
     target_include_directories(${name} PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/harness
-        ${VMOJI_FW_ROOT}
+        ${VMOJI_FW_DIRS}
     )
     target_link_libraries(${name} PRIVATE vmoji_host_core vmoji_test_harness)
     target_compile_definitions(${name} PRIVATE VMOJI_HOST_TEST=1)
@@ -60,9 +76,18 @@ vmoji_add_test(test_ir_debounce unit/test_ir_debounce.c)
 vmoji_add_test(test_core1_cmd unit/test_core1_cmd.c)
 vmoji_add_test(test_busy_slot unit/test_busy_slot.c)
 vmoji_add_test(test_pov_service integration/test_pov_service.c)
+vmoji_add_test(test_pov_anim integration/test_pov_anim.c)
+vmoji_add_test(test_animation unit/test_animation.c)
+vmoji_add_test(test_anim_player unit/test_anim_player.c)
+vmoji_add_test(test_autoshow unit/test_autoshow.c)
+
+# The real playlist, compiled as the firmware compiles it: every header the
+# generator wrote must build and decode (the C side of the animation format).
+vmoji_add_test(test_animations_embedded integration/test_animations_embedded.c)
+target_sources(test_animations_embedded PRIVATE ${VMOJI_FW_ROOT}/anim/animation_table.c)
 
 add_executable(protocol_selftest ${CMAKE_CURRENT_LIST_DIR}/../../tools/protocol_selftest.cpp)
-target_include_directories(protocol_selftest PRIVATE ${VMOJI_FW_ROOT})
+target_include_directories(protocol_selftest PRIVATE ${VMOJI_FW_DIRS})
 target_compile_options(protocol_selftest PRIVATE -Wall -Wextra)
 add_test(NAME protocol_selftest COMMAND protocol_selftest)
 

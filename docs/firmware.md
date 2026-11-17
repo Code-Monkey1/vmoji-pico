@@ -58,18 +58,32 @@ ctest --test-dir build-host-tests -N                     # list the test names
 ctest --test-dir build-host-tests -R pov_service         # only tests matching a regex
 ```
 
+## Tuning: MAGIC_FLAGS.h
+
+Everything you tune or calibrate lives in one file,
+[`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h): the bring-up versus production switch
+(`ROTATION_HAND_SPIN`), auto-show at boot, the geometry (`ANGULAR_SLICES`,
+`GEOMETRY_SPIN_CCW`, the column weights), LED timing, rotation-tracking limits, auto-show
+thresholds and the playlist slot. Each entry says what it does; any of them can also be set
+from the build with `-DNAME=value`. The animation generator reads the geometry from there
+too, so after changing it, regenerate the animations ([Animations](animations.md)).
+
 ## Code map
 
-| Area | Files | Notes |
-|------|-------|-------|
-| Entry point | `main.c` | Wiring and the core-0 loop only |
-| Pins | `board_pins.h`, `led-matrix.h` | The single source of truth for GPIO assignments |
-| Static display | `matrix.c`, `boot_demo.c` | Row scan, glyphs, scores, boot animation |
-| POV content | `volume.c`, `volumes_builtin.c`, `geometry.h` | Voxels, built-in shapes, voxel → matrix mapping |
-| POV scan | `volume_codec.c`, `pio_scan.c`, `pio_scan.pio`, `scan_timing.c` | Bake, PIO-paced output, step timing |
-| POV control | `pov_service.c`, `pov_runtime.c`, `core1_cmd.h` | Core-0 state machine, multicore/PIO glue, core-1 commands |
-| Rotation | `rotation_sync.c`, `rotation_estimator.c`, `ir_debounce.c` | IR index, period estimate, debounce |
-| Host link | `commands.c`, `uart_link.c`, `telemetry.cpp`, `telemetry_frame.h`, `telemetry_flags.h` | [Commands](commands.md), [Telemetry](telemetry.md) |
+Sources live in one folder per area under [`vmoji-fw/`](../vmoji-fw); every folder is on the
+include path, so headers are included by bare name.
+
+| Folder | Files | Notes |
+|--------|-------|-------|
+| `vmoji-fw/` | `main.c`, `MAGIC_FLAGS.h` | Wiring and the core-0 loop; the tuning and calibration flags |
+| `board/` | `board_pins.h`, `led-matrix.h` | The single source of truth for GPIO assignments |
+| `display/` | `matrix.c`, `boot_demo.c` | Static mode: row scan, glyphs, scores, boot animation |
+| `pov/` | `geometry.h`, `volume.c`, `volume_codec.c`, `volumes_builtin.c` | Voxels, voxel → matrix mapping, bake, built-in shapes |
+| `scan/` | `pio_scan.c`, `scan_timing.c`, `pov_service.c`, `pov_runtime.c`, `core1_cmd.h`, `app_mode.h` | Core-1 timed output and its schedule, the core-0 state machine, multicore glue |
+| `anim/` | `animation.c`, `anim_player.c`, `autoshow.c`, `animation_table.c` | Frame decoder, frame timing, auto-show, the compiled-in playlist ([Animations](animations.md)) |
+| `rotation/` | `rotation_sync.c`, `rotation_estimator.c`, `ir_debounce.c` | IR index, period estimate, debounce |
+| `link/` | `commands.c`, `uart_link.c`, `telemetry.cpp`, `telemetry_frame.h`, `telemetry_flags.h` | [Commands](commands.md), [Telemetry](telemetry.md) |
+| `animations/`, `scripts/` | `playlist.h` and one generated header per animation; build helpers | The animations compiled in; build and setup scripts |
 
 ## Conventions
 
@@ -82,8 +96,10 @@ ctest --test-dir build-host-tests -R pov_service         # only tests matching a
 
 ### Adding a source file
 
-1. Add it to `add_executable(vmoji ...)` and to the `-Wall;-Wextra` list in
-   [`vmoji-fw/CMakeLists.txt`](../vmoji-fw/CMakeLists.txt).
+1. Put it in the folder of its area and add it to `VMOJI_SOURCES` in
+   [`vmoji-fw/CMakeLists.txt`](../vmoji-fw/CMakeLists.txt) (that list also gets the warning
+   flags). A new folder also goes in `VMOJI_INCLUDE_DIRS` there and `VMOJI_FW_DIRS` in the
+   tests' CMake file.
 2. If it is SDK-free logic, also add it to `vmoji_host_core` in
    [`tests/firmware/CMakeLists.txt`](../tests/firmware/CMakeLists.txt), then add a test
    with `vmoji_add_test(<name> unit/<file>.c)`.

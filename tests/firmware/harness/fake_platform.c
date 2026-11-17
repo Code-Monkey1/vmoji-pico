@@ -17,11 +17,14 @@ static void fake_blank(void)
     g_st->blank_count++;
 }
 
-static void fake_signal_start(uint32_t period_us, const VolumeScanlist *list)
+static void fake_signal_start(const PovScanStart *start)
 {
     g_st->start_count++;
-    g_st->last_period_us = period_us;
-    g_st->last_list = list;
+    g_st->last_period_us = start->period_us;
+    g_st->last_edge_us = start->edge_us;
+    g_st->last_list = start->list;
+    g_st->last_slot = start->slot;
+    g_st->last_gen = start->gen;
 }
 
 static void fake_signal_stop(void)
@@ -103,6 +106,11 @@ static bool fake_sync_take_lost(void)
     return false;
 }
 
+static uint32_t fake_now_ms(void)
+{
+    return (uint32_t)(fake_time_now_us() / 1000u);
+}
+
 static RotationSnapshot fake_sync_snapshot(void)
 {
     if (g_st->use_estimator) {
@@ -131,6 +139,7 @@ PovPlatform fake_platform_make(FakePlatformState *st)
         .sync_take_rev = fake_sync_take_rev,
         .sync_take_lost = fake_sync_take_lost,
         .sync_snapshot = fake_sync_snapshot,
+        .now_ms = fake_now_ms,
     };
     return p;
 }
