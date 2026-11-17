@@ -1,0 +1,28 @@
+# Lint settings for voxelgen. Same rule set as the dashboard (tools/dashboard/ruff.toml),
+# so the two Python tools read alike.
+
+line-length = 96
+target-version = "py310"
+
+[lint]
+select = [
+    "E",     # pycodestyle
+    "F",     # pyflakes
+    "I",     # import sorting
+    "UP",    # pyupgrade
+    "B",     # bugbear
+    "SIM",   # simplifiable constructs
+    "N",     # naming
+    "BLE",   # blind excepts
+    "RUF",
+]
+ignore = [
+    # Geometry code uses single upper-case letters (S, C, R for slices, cols,
+    # rows) the way the maths is written.
+    "N803",
+    "N806",
+]
+
+[lint.per-file-ignores]
+# Blender's Python ships its own modules (bpy, mathutils) that are not importable here.
+"voxelgen/blender/*.py" = ["F401"]

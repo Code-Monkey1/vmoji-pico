@@ -1,0 +1,13 @@
+# voxelgen dependencies: the animation generator for the volumetric display.
+#
+# Kept small on purpose: numpy does the geometry and sampling, Pillow writes the
+# preview images. Meshes are voxelised in numpy (voxelgen/mesh.py), so there is
+# no trimesh/rtree/embree dependency. Blender is optional and only used as an
+# exporter (voxelgen/blender/export_frames.py runs inside Blender's own Python).
+numpy>=1.24
+pillow>=10.0
+
+# Test and lint only. ruff is pinned to a minor version, like the dashboard's,
+# because its rules change between minors.
+pytest>=8.0
+ruff>=0.17,<0.18

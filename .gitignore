@@ -60,6 +60,9 @@ __pycache__/
 .pytest_cache/
 **/venv/
 
+# voxelgen preview images (tools/voxelgen/voxelgen/preview.py)
+/tools/voxelgen/preview/
+
 # Telemetry captures
 *.vmc
 

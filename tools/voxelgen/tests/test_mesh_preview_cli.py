@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import struct
+
+import numpy as np
+import pytest
+from voxelgen import cli, mesh, preview, vma
+from voxelgen.sample import NORMAL, Sampler
+from voxelgen.volume import Animation
+
+CUBE_OBJ = """
+v -1 -1 -1
+v 1 -1 -1
+v 1 1 -1
+v -1 1 -1
+v -1 -1 1
+v 1 -1 1
+v 1 1 1
+v -1 1 1
+f 1 4 3 2
+f 5 6 7 8
+f 1 2 6 5
+f 2 3 7 6
+f 3 4 8 7
+f 4 1 5 8
+"""
+
+
+@pytest.fixture
+def cube_tris(tmp_path):
+    path = tmp_path / "cube.obj"
+    path.write_text(CUBE_OBJ)
+    return mesh.load_obj(path)
+
+
+def test_obj_fans_quads(cube_tris):
+    assert cube_tris.shape == (12, 3, 3)
+
+
+def test_winding_number_inside_outside(cube_tris):
+    pts = np.array([[0.0, 0.0, 0.0], [0.9, 0.9, 0.9], [1.5, 0.0, 0.0], [0.0, 0.0, -3.0]])
+    w = np.abs(mesh.winding_number(pts, cube_tris))
+    assert np.allclose(w[:2], 1.0, atol=1e-6)
+    assert np.allclose(w[2:], 0.0, atol=1e-6)
+
+
+def test_stl_binary_and_ascii(tmp_path, cube_tris):
+    binary = tmp_path / "c.stl"
+    with binary.open("wb") as fh:
+        fh.write(b"\0" * 80 + struct.pack("<I", len(cube_tris)))
+        for t in cube_tris:
+            fh.write(struct.pack("<3f", 0, 0, 0) + t.astype("<f4").tobytes() + b"\0\0")
+    assert np.allclose(mesh.load_stl(binary), cube_tris)
+    ascii_ = tmp_path / "a.stl"
+    lines = ["solid c"]
+    for t in cube_tris:
+        lines += ["facet normal 0 0 0", "outer loop"]
+        lines += [f"vertex {x} {y} {z}" for x, y, z in t]
+        lines += ["endloop", "endfacet"]
+    ascii_.write_text("\n".join([*lines, "endsolid c"]))
+    assert np.allclose(mesh.load_stl(ascii_), cube_tris)
+
+
+def test_npz_sequence_and_fit(tmp_path, cube_tris):
+    path = tmp_path / "seq.npz"
+    tris = np.concatenate([cube_tris * 3, cube_tris * 3 + [0, 0, 1]])
+    np.savez(path, tris=tris, offsets=np.array([0, 12, 24]), fps=np.array(10.0))
+    seq = mesh.load(path)
+    assert len(seq.frames) == 2 and seq.fps == 10.0
+    fitted = seq.fit()
+    pts = np.concatenate([f.reshape(-1, 3) for f in fitted.frames])
+    assert np.max(np.hypot(pts[:, 0], pts[:, 1])) <= 0.95 + 1e-9
+    assert np.max(np.abs(pts[:, 2])) <= 0.95 + 1e-9
+
+
+def test_mesh_field_fills_the_cube(geom, cube_tris):
+    tris = cube_tris * 0.5
+    f = Sampler(geom, NORMAL).frame(mesh.mesh_field(tris))
+    assert f.any()
+    assert not f[:, [0, 7]].any()  # the outer columns are outside a 0.5 cube
+
+
+def test_preview_images(geom):
+    frame = np.zeros((48, 8, 8), dtype=bool)
+    v = preview.Viewer(geom, 0, 20, 64)
+    dark = np.asarray(v.render(frame))
+    frame[:, 7, 4] = True
+    lit = np.asarray(v.render(frame))
+    assert dark.shape == (64, 64, 3)
+    assert lit[..., 0].sum() > dark[..., 0].sum()
+    assert preview.slices_image(frame).size[0] > 0
+
+
+def test_cli_build_check_info(tmp_path, capsys):
+    out = tmp_path / "anims"
+    assert cli.main(["build", "calib", "rings", "--out", str(out)]) == 0
+    (out / "playlist.txt").write_text("# test\ncalib.vma\nrings.vma  # comment\n")
+    assert cli.read_playlist(out / "playlist.txt") == ["calib.vma", "rings.vma"]
+    assert cli.main(["info", str(out / "calib.vma")]) == 0
+    status = cli.main(["check", "--playlist", str(out / "playlist.txt")])
+    text = capsys.readouterr().out
+    # The firmware's slice count decides whether these match; both outcomes print.
+    assert ("ok" in text) == (status == 0)
+
+
+def test_cli_check_reports_missing_and_damaged(tmp_path, capsys):
+    good = Animation("a", np.zeros((1, 48, 8, 8), bool))
+    vma.write(good, tmp_path / "a.vma")
+    (tmp_path / "b.vma").write_bytes(b"junk")
+    (tmp_path / "playlist.txt").write_text("a.vma\nb.vma\nc.vma\n")
+    assert cli.main(["check", "--playlist", str(tmp_path / "playlist.txt")]) == 1
+    text = capsys.readouterr().out
+    assert "b.vma" in text and "c.vma" in text
+
+
+def test_cli_text(tmp_path):
+    out = tmp_path / "t.vma"
+    assert cli.main(["text", "HI", "--name", "hi", "--out", str(out), "--slices", "48"]) == 0
+    anim = vma.read(out)
+    assert anim.name == "hi" and len(anim.frames) == 12

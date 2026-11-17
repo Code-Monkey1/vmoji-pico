@@ -151,13 +151,13 @@ class DisplayGeometry:
         """One point per voxel, shape (slices, cols, rows, 3)."""
         return self.led_positions()[:, :, :, 0, :]
 
-    def with_(self, **changes) -> "DisplayGeometry":
+    def with_(self, **changes) -> DisplayGeometry:
         return replace(self, **changes)
 
     # -- the firmware as the source of truth -----------------------------------
 
     @classmethod
-    def from_firmware(cls, firmware_dir: Path | str = FIRMWARE_DIR) -> "DisplayGeometry":
+    def from_firmware(cls, firmware_dir: Path | str = FIRMWARE_DIR) -> DisplayGeometry:
         """Read the geometry the firmware was written for."""
         fw = Path(firmware_dir)
         geometry_h = (fw / "geometry.h").read_text()
