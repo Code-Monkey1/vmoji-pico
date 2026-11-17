@@ -70,8 +70,10 @@ set(VMOJI_INCLUDE_DIRS
     ${CMAKE_CURRENT_LIST_DIR}/anim
     ${CMAKE_CURRENT_LIST_DIR}/rotation
     ${CMAKE_CURRENT_LIST_DIR}/link
-    ${CMAKE_CURRENT_LIST_DIR}/animations
     )
+# animations/ is deliberately not on the include path: an animation named like
+# a system header (math, time, string) would shadow it for the whole target.
+# anim/animation_table.c includes "animations/playlist.h" from the root instead.
 target_include_directories(vmoji PRIVATE ${VMOJI_INCLUDE_DIRS})
 
 # The animations are generated C headers in animations/, included through

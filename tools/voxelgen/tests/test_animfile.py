@@ -76,9 +76,34 @@ def test_header_rejects_damage(mutate, message):
 
 
 def test_names_must_be_c_identifiers():
-    for bad in ("Heart", "3d", "a-b", "x" * 16):
+    for bad in ("Heart", "3d", "a-b", "x" * 16, "playlist"):
         with pytest.raises(ValueError):
             animfile.to_text(Animation(bad, random_frames(1)))
+    assert animfile.NAME_RE.match("x" * 15)
+
+
+def test_write_never_replaces_a_hand_written_file(tmp_path):
+    path = tmp_path / "mine.h"
+    path.write_text("// my own header\n")
+    with pytest.raises(animfile.AnimFileError, match="not written by voxelgen"):
+        animfile.write(Animation("mine", random_frames(1)), path)
+    assert path.read_text() == "// my own header\n"
+    animfile.write(Animation("ok", random_frames(1)), tmp_path / "ok.h")
+    animfile.write(Animation("ok", random_frames(2)), tmp_path / "ok.h")  # regenerating is fine
+    assert len(animfile.read(tmp_path / "ok.h").frames) == 2
+
+
+def test_reader_tolerates_hand_formatting_and_checks_frames_pointer():
+    text = animfile.to_text(Animation("demo", random_frames(), frame_ms=40))
+    loose = text.replace("    .flags = 0,\n", "    .flags=0\n")  # last field, no comma
+    assert animfile.from_text(loose).frame_ms == 40
+    with pytest.raises(animfile.AnimFileError, match="frames does not point"):
+        animfile.from_text(text.replace("&anim_demo_frames[0][0]", "&other[0][0]"))
+
+
+def test_source_comment_never_ends_in_a_backslash():
+    text = animfile.to_text(Animation("demo", random_frames(1)), "x " * 41 + "\\ tail")
+    assert not any(line.endswith("\\") for line in text.splitlines())
 
 
 def test_playlist_parsing(tmp_path):

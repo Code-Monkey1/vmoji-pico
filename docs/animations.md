@@ -106,7 +106,8 @@ LED, and the top view (a map, not a real view) ignores the falloff.
 Everything below runs from `tools/voxelgen`. A new animation is written to
 `vmoji-fw/animations/<name>.h` by default; add it to `playlist.h` to compile it in
 ([below](#the-playlist-and-the-size-budget)). Names are lowercase C identifiers (`a-z`, `0-9`,
-`_`, at most 15 characters), since they name the file and its C symbols.
+`_`, at most `NAME_MAX` characters, `volume.py`), since they name the file and its C symbols;
+`playlist` is taken. voxelgen never overwrites a file in that folder it didn't write.
 
 ### Text
 
@@ -193,7 +194,7 @@ animation, `#include "<name>.h"` there and add `&anim_<name>` to `VMOJI_PLAYLIST
 play order; to remove one, delete both lines. `voxelgen check` tells you if the two disagree.
 `A <n>` counts from 0 in that order, and `calib` stays first. A scene marked `manual=True` in
 its `Spec` (a test pattern) is embedded but left out of the auto playlist. A frame is
-`ANGULAR_SLICES` × 8 bytes (384) of flash, so a second at 20 frames per second is about 8 KB. The
+`ANIM_FRAME_BYTES` (`ANGULAR_SLICES` × `NB_COL`, 384 bytes) of flash, so a second at 20 frames per second is about 8 KB. The
 whole playlist must stay under `MAX_TOTAL_BYTES` in `lint.py` (the Pico has 2 MB of flash);
 `check` enforces it, and the firmware loads at most `POV_MAX_CLIPS` animations
 (`MAGIC_FLAGS.h`).
@@ -231,13 +232,14 @@ Each animation is an ordinary C header, `vmoji-fw/animations/<name>.h`, written 
   only).
 
 Only [`animation_table.c`](../vmoji-fw/anim/animation_table.c) includes them, through
-`playlist.h`, so the frames are compiled once. Don't edit them by hand: regenerate. voxelgen
+`playlist.h`, so the frames are compiled once. `animations/` is not on the include path, so
+an animation named like a system header (`math`, `time`) can't shadow it. Don't edit them by hand: regenerate. voxelgen
 can read them back (`preview`, `info`, `check`), as long as they keep the layout it writes.
 
 ## Troubleshooting
 
 - **`animation N rejected: ...` in the log.** A hand-edited `AnimClip` with no frames, a zero
-  frame time or no name; regenerate the header.
+  frame time, zero loops or no name (`animation_check`); regenerate the header.
 - **The build fails with "was generated for N slices".** Regenerate with `voxelgen build`
   after changing `ANGULAR_SLICES` (and Blender or mesh animations with their own command,
   written at the top of their header).

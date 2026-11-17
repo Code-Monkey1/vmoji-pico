@@ -2,7 +2,6 @@
 
 #include "geometry.h"
 
-
 const char *animation_check(const AnimClip *clip)
 {
     if (clip == NULL || clip->frames == NULL || clip->frame_count == 0) {

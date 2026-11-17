@@ -6,7 +6,9 @@
 #include "geometry.h"   /* ANGULAR_SLICES, checked by each header */
 #include "led-matrix.h" /* NB_COL, NB_ROW */
 
-#include "playlist.h" /* includes every animation header, defines VMOJI_PLAYLIST_ENTRIES */
+/* Includes every animation header (found next to it), defines VMOJI_PLAYLIST_ENTRIES.
+ * By path from the firmware root: animations/ is not on the include path. */
+#include "animations/playlist.h"
 
 const AnimClip *const kAnimTable[] = {VMOJI_PLAYLIST_ENTRIES};
 const unsigned kAnimTableCount = sizeof(kAnimTable) / sizeof(kAnimTable[0]);

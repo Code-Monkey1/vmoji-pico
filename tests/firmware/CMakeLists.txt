@@ -21,7 +21,6 @@ set(VMOJI_FW_DIRS
     ${VMOJI_FW_ROOT}/anim
     ${VMOJI_FW_ROOT}/rotation
     ${VMOJI_FW_ROOT}/link
-    ${VMOJI_FW_ROOT}/animations
 )
 
 # The SDK-free firmware sources (hardware code is not built for the host).

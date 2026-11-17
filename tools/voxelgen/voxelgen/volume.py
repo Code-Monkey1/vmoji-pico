@@ -18,7 +18,7 @@ import numpy as np
 
 from .geometry import DisplayGeometry
 
-#: The firmware stores the name in 16 bytes, NUL terminated.
+#: Longest animation name: it becomes a file name and C symbols (animfile.NAME_RE).
 NAME_MAX = 15
 
 
@@ -34,7 +34,7 @@ class Animation:
     #: Fewest loops per playlist turn; the firmware plays each animation for about
     #: ANIM_PLAYLIST_SLOT_MS (MAGIC_FLAGS.h) in whole loops, and at least this many.
     loops: int = 1
-    #: Free text for the CLI listing; not stored in the file.
+    #: Free text for the CLI listing and the header's first comment line.
     title: str = field(default="", compare=False)
     #: Only played on request (`A <name>`), not by the firmware's auto playlist.
     manual: bool = False

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .animfile import NAME_RE
+from .animfile import NAME_RE, RESERVED_FILES
 from .geometry import DisplayGeometry
 from .volume import Animation, fill_ratio, neighbours_lit
 
@@ -52,11 +52,13 @@ def lint(anim: Animation, geometry: DisplayGeometry) -> list[Finding]:
         found.append(Finding("warning", msg))
 
     if not NAME_RE.match(anim.name):
-        error(f"name {anim.name!r} must be a lowercase C identifier (a-z, 0-9, _), "
-              "15 characters at most: it names the header and its C symbols")
+        error(f"name {anim.name!r} must be a lowercase C identifier (a-z, 0-9, _): "
+              "it names the header and its C symbols")
     elif anim.name in RESERVED_NAMES:
         error(f"name {anim.name!r} can't be picked by name with the A command "
-              "(a keyword, or starts with a digit)")
+              "(it is one of its keywords)")
+    elif anim.name in RESERVED_FILES:
+        error(f"name {anim.name!r} is taken: {anim.name}.h is not an animation")
     if not anim.matches(geometry):
         error(f"shape {anim.frames.shape[1:]} (slices, cols, rows) does not match the "
               f"firmware's {(geometry.slices, geometry.cols, geometry.rows)}")
