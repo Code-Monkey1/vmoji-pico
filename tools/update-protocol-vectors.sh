@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate tools/protocol_vectors.txt from the C++ telemetry implementation.
 #
-# Run this after changing vmoji-fw/telemetry_frame.h (or the sample values in
+# Run this after changing vmoji-fw/link/telemetry_frame.h (or the sample values in
 # tools/protocol_selftest.cpp), then update tools/dashboard/protocol.py until the
 # Python tests pass. The `protocol_vectors_current` ctest fails until you do.
 set -u

@@ -12,7 +12,7 @@ Two details matter for a sharp image:
   point in space is lit twice per revolution. Sampling by position makes the
   two passes agree without special cases.
 * Inside one slice the firmware lights the columns one after the other, outer
-  columns for longer (`kColWeight` in vmoji-fw/volume_codec.c). Each column is
+  columns for longer (`kColWeight` in vmoji-fw/pov/volume_codec.c). Each column is
   therefore sampled at the angle the rotor has when *that column* is lit, not
   at the slice centre.
 
@@ -160,9 +160,9 @@ class DisplayGeometry:
     def from_firmware(cls, firmware_dir: Path | str = FIRMWARE_DIR) -> DisplayGeometry:
         """Read the geometry the firmware was written for."""
         fw = Path(firmware_dir)
-        geometry_h = (fw / "geometry.h").read_text()
-        matrix_h = (fw / "led-matrix.h").read_text()
-        codec_c = (fw / "volume_codec.c").read_text()
+        geometry_h = (fw / "pov" / "geometry.h").read_text()
+        matrix_h = (fw / "board" / "led-matrix.h").read_text()
+        codec_c = (fw / "pov" / "volume_codec.c").read_text()
 
         weights = re.search(r"kColWeight\[[^\]]*\]\s*=\s*\{([^}]*)\}", codec_c)
         if weights is None:
@@ -179,7 +179,7 @@ class DisplayGeometry:
 
 def default_geometry() -> DisplayGeometry:
     """The firmware's geometry when the tool runs from the repository."""
-    if (FIRMWARE_DIR / "geometry.h").is_file():
+    if (FIRMWARE_DIR / "pov" / "geometry.h").is_file():
         return DisplayGeometry.from_firmware()
     return DisplayGeometry()
 

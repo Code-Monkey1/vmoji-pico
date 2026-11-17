@@ -33,30 +33,44 @@ project(vmoji C CXX ASM)
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
-# One translation unit per job: the scan-out, the UART link, the command
-# grammar, the binary downlink, and the POV / rotation stack.
-add_executable(vmoji
+# One translation unit per job, grouped by area (docs/firmware.md, "Code map").
+# Listed once: the same list gets the warning flags below.
+set(VMOJI_SOURCES
     main.c
-    matrix.c
-    uart_link.c
-    commands.c
-    boot_demo.c
-    telemetry.cpp
-    volume.c
-    volume_codec.c
-    volumes_builtin.c
-    rotation_estimator.c
-    rotation_sync.c
-    ir_debounce.c
-    scan_timing.c
-    pio_scan.c
-    pov_service.c
-    pov_runtime.c
-    animation.c
-    anim_player.c
-    autoshow.c
-    ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
+    display/matrix.c
+    display/boot_demo.c
+    link/uart_link.c
+    link/commands.c
+    link/telemetry.cpp
+    pov/volume.c
+    pov/volume_codec.c
+    pov/volumes_builtin.c
+    rotation/rotation_estimator.c
+    rotation/rotation_sync.c
+    rotation/ir_debounce.c
+    scan/scan_timing.c
+    scan/pio_scan.c
+    scan/pov_service.c
+    scan/pov_runtime.c
+    anim/animation.c
+    anim/anim_player.c
+    anim/autoshow.c
     )
+add_executable(vmoji ${VMOJI_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c)
+
+# Sources include each other's headers by bare name ("volume.h"), so every area
+# folder is on the include path. MAGIC_FLAGS.h sits at the top.
+set(VMOJI_INCLUDE_DIRS
+    ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/board
+    ${CMAKE_CURRENT_LIST_DIR}/display
+    ${CMAKE_CURRENT_LIST_DIR}/pov
+    ${CMAKE_CURRENT_LIST_DIR}/scan
+    ${CMAKE_CURRENT_LIST_DIR}/anim
+    ${CMAKE_CURRENT_LIST_DIR}/rotation
+    ${CMAKE_CURRENT_LIST_DIR}/link
+    )
+target_include_directories(vmoji PRIVATE ${VMOJI_INCLUDE_DIRS})
 
 # The animations listed in animations/playlist.txt, embedded as byte arrays
 # (docs/animations.md). Regenerated whenever the playlist, a .vma file or the
@@ -74,19 +88,11 @@ add_custom_command(
             ${VMOJI_ANIMATIONS}
     COMMENT "Embedding the animation playlist"
     VERBATIM)
-# The generated file lives in the build tree and includes headers from here.
-target_include_directories(vmoji PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
 # Warnings on, but only for our own translation units: the SDK and TinyUSB are
 # compiled into this same target and are not warning-clean, so a target-wide
 # flag would bury our own diagnostics in someone else's.
-set_source_files_properties(
-    main.c matrix.c uart_link.c commands.c boot_demo.c telemetry.cpp
-    volume.c volume_codec.c volumes_builtin.c
-    rotation_estimator.c rotation_sync.c ir_debounce.c scan_timing.c
-    pio_scan.c pov_service.c pov_runtime.c animation.c anim_player.c autoshow.c
-    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra"
-)
+set_source_files_properties(${VMOJI_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 
 # Build provenance, reported at boot. Regenerated at configure time; a dirty or
 # absent git tree degrades to "unknown" rather than failing the build.

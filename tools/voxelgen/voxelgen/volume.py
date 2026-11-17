@@ -2,7 +2,7 @@
 
 A *frame* is a boolean array of shape (slices, cols, rows): what the matrix
 shows at each angular slice. Rows are indexed by height z, 0 at the bottom
-(the firmware's content convention, see vmoji-fw/geometry.h); columns are the
+(the firmware's content convention, see vmoji-fw/pov/geometry.h); columns are the
 matrix columns 0..cols-1, left to right, column 0 at the most negative radius.
 
 On the wire a frame is ``slices * cols`` bytes, slice-major: byte

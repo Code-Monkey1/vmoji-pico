@@ -40,7 +40,7 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
 - The telemetry wire format has two implementations (C++ and Python). Change them together,
   following the steps in `docs/telemetry.md`. Layouts are append-only: every shipped size stays
   decodable.
-- The `.vma` animation format also has two: `vmoji-fw/animation.c` reads, voxelgen's `vma.py`
+- The `.vma` animation format also has two: `vmoji-fw/anim/animation.c` reads, voxelgen's `vma.py`
   writes. Change them together; `test_animations_embedded` parses every playlist file in C.
   Animations are generated for one `ANGULAR_SLICES`: change it, regenerate them.
 - OpenSCAD parts all derive from one shared params file. The layout asserts and the collision

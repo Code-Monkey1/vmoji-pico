@@ -1,6 +1,6 @@
 """The .vma file: one animation, as the firmware embeds and plays it.
 
-Layout (little-endian). The firmware reader is vmoji-fw/animation.c; the two
+Layout (little-endian). The firmware reader is vmoji-fw/anim/animation.c; the two
 must change together. The host test test_animations_embedded parses every
 playlist file with the C reader, which keeps them honest (docs/animations.md).
 

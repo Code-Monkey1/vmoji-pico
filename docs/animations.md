@@ -212,7 +212,7 @@ naming the first file made for another slice count.
 ## The `.vma` format
 
 One animation per file, little-endian. The header is documented field by field in
-[`animation.h`](../vmoji-fw/animation.h) (the firmware reader) and
+[`animation.h`](../vmoji-fw/anim/animation.h) (the firmware reader) and
 [`vma.py`](../tools/voxelgen/voxelgen/vma.py) (the writer); change both together. In short:
 magic `VMA1`, version, header size (frames start there, so the header can grow), slices,
 columns, rows, encoding, frame count, frame time in ms, fewest loops per playlist turn, flags

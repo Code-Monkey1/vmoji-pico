@@ -41,13 +41,13 @@ The matrix stands upright on the rotor. Its columns sit on either side of the sp
 cylinder.
 
 Each turn is divided into angular *slices* (`ANGULAR_SLICES` in
-[`geometry.h`](../vmoji-fw/geometry.h)). For every slice the firmware lights the voxels that
+[`geometry.h`](../vmoji-fw/pov/geometry.h)). For every slice the firmware lights the voxels that
 belong at that angle. At around 1000 RPM a turn takes 60 ms, too fast for the eye, which
 blends the slices into one solid image.
 
 Outer columns sweep a longer path than inner ones, so they are lit longer to look equally
 bright. The codec turns each slice into a fixed number of equal-length *mux steps* and gives
-outer columns more of them ([`volume_codec.h`](../vmoji-fw/volume_codec.h)). Every step lasts
+outer columns more of them ([`volume_codec.h`](../vmoji-fw/pov/volume_codec.h)). Every step lasts
 the same time, so the scanner only has to know when each step starts:
 
 ```
@@ -55,7 +55,7 @@ step i starts at  index edge time + i × revolution period / steps per revolutio
 ```
 
 Each start is computed from the index edge, not by adding step lengths, so rounding and loop
-overhead never add up over a turn ([`scan_timing.h`](../vmoji-fw/scan_timing.h)).
+overhead never add up over a turn ([`scan_timing.h`](../vmoji-fw/scan/scan_timing.h)).
 
 ## Firmware
 
@@ -98,17 +98,17 @@ flowchart LR
     ir[IR index] --> est[Rotation estimator] -->|"period, edge time"| core1
 ```
 
-- **Volume** ([`volume.h`](../vmoji-fw/volume.h)): the content, as on/off voxels per slice.
+- **Volume** ([`volume.h`](../vmoji-fw/pov/volume.h)): the content, as on/off voxels per slice.
   It is double-buffered, so core 0 can prepare the next image while core 1 shows the
   current one. Built-in volumes live in `volumes_builtin.c`; animations are decoded into it
   frame by frame ([Animations](animations.md)).
-- **Bake** ([`volume_codec.h`](../vmoji-fw/volume_codec.h)): converts a volume into the list
+- **Bake** ([`volume_codec.h`](../vmoji-fw/pov/volume_codec.h)): converts a volume into the list
   of GPIO masks for one turn.
-- **Scan** ([`pio_scan.h`](../vmoji-fw/pio_scan.h)): applies the masks on a schedule derived
+- **Scan** ([`pio_scan.h`](../vmoji-fw/scan/pio_scan.h)): applies the masks on a schedule derived
   from the index edge and the measured period.
-- **Rotation** ([`rotation_sync.h`](../vmoji-fw/rotation_sync.h)): the IR edge interrupt,
-  a debounce that ignores contact noise ([`ir_debounce.h`](../vmoji-fw/ir_debounce.h)), and a
-  smoothed period estimate ([`rotation_estimator.h`](../vmoji-fw/rotation_estimator.h)). With
+- **Rotation** ([`rotation_sync.h`](../vmoji-fw/rotation/rotation_sync.h)): the IR edge interrupt,
+  a debounce that ignores contact noise ([`ir_debounce.h`](../vmoji-fw/rotation/ir_debounce.h)), and a
+  smoothed period estimate ([`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). With
   no index pulse for a while, sync is declared lost and the display blanks.
 
 ### Talking to a host

@@ -1,4 +1,4 @@
-// Host-side self-test for vmoji-fw/telemetry_frame.h.
+// Host-side self-test for vmoji-fw/link/telemetry_frame.h.
 //
 // Two jobs:
 //

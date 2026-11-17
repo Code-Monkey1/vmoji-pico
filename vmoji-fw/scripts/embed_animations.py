@@ -5,7 +5,7 @@ Usage: embed_animations.py [-h] --playlist PLAYLIST --out OUT.c
 
 Reads the playlist (one .vma file name per line, relative to the playlist,
 '#' starts a comment), checks each file's header, and writes a C file that
-defines kAnimBlobs / kAnimBlobCount (see vmoji-fw/animation_blobs.h). The
+defines kAnimBlobs / kAnimBlobCount (see vmoji-fw/anim/animation_blobs.h). The
 firmware validates every blob again at boot (animation.c), CRC included; this
 script only refuses what would certainly fail, so the build stops early:
 
