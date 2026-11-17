@@ -170,6 +170,73 @@ def candle() -> Spec:
 
 
 @register
+def fire() -> Spec:
+    """A big fire: a bed of flames over the whole floor, tongues licking up to
+    the top at different places, turbulence rising through them, and sparks.
+
+    The flame is a density that falls off with height and with radius, plus
+    rising "turbulence": a sum of sine waves moving upward, periodic over the
+    loop so the animation wraps. Where the sum crosses a threshold, it's fire.
+    """
+    loop = 4.0
+    frame_ms = 50
+    rng = np.random.default_rng(11)
+    # The turbulence rises two display heights (4 units) per loop. Its waves use
+    # whole multiples of the vertical wavenumber pi (a 2-unit wavelength), so
+    # that shift maps each wave onto itself and the loop is seamless.
+    kz0 = np.pi
+    waves = []
+    for _ in range(9):
+        kz = kz0 * rng.integers(1, 4)
+        k = rng.uniform(1.5, 4.0)
+        a = rng.uniform(0, TAU)
+        waves.append((k * np.cos(a), k * np.sin(a), kz, rng.uniform(0, TAU),
+                      rng.uniform(0.6, 1.0)))
+    norm = sum(w[4] for w in waves)
+    # Tongues: where the fire reaches highest, slowly wandering round the axis.
+    tongues = [(rng.uniform(0, TAU), rng.uniform(0.3, 0.7), rng.integers(1, 3) * (
+        1 if rng.random() < 0.5 else -1), rng.uniform(0, TAU)) for _ in range(4)]
+    sparks = [(rng.uniform(0, TAU), rng.uniform(0.1, 0.8), rng.uniform(0, loop))
+              for _ in range(7)]
+
+    def field(t: float):
+        shift = 4.0 * t / loop
+
+        def f(p: np.ndarray, _t: float) -> np.ndarray:
+            x, y, z = p[..., 0], p[..., 1], p[..., 2]
+            r = np.hypot(x, y)
+            h = (z + 1.0) / 2.0  # 0 at the floor, 1 at the top
+            turb = sum(w * np.sin(kx * x + ky * y + kz * (z - shift) + ph)
+                       for kx, ky, kz, ph, w in waves) / norm
+            # Tongues lift the flame locally (they wander, whole turns per loop).
+            lift = np.zeros_like(z)
+            for ang, rad, turns, ph in tongues:
+                a = ang + TAU * turns * t / loop
+                d2 = (x - rad * np.cos(a)) ** 2 + (y - rad * np.sin(a)) ** 2
+                pulse = 0.75 + 0.25 * np.sin(TAU * 3 * t / loop + ph)
+                lift = np.maximum(lift, pulse * np.exp(-d2 / 0.09))
+            # Body: full at the floor, thinning with height and towards the rim.
+            body = 0.95 - 1.45 * h + 0.85 * lift - 0.55 * r ** 2
+            flame = body + 0.6 * turb > 0.5
+            # Sparks: small blobs rising from the flames and fading out at the top.
+            out = flame
+            for ang, rad, t0 in sparks:
+                u = np.mod(t - t0, loop) / loop  # 0..1 over the loop
+                if u > 0.55:
+                    continue
+                zc = -0.1 + 2.0 * u
+                a = ang + 1.5 * u
+                c = (rad * np.cos(a), rad * np.sin(a), zc)
+                out = out | ((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2 < 0.13 ** 2)
+            return out
+        return f
+
+    return Spec("fire", "A big fire: flames, rising turbulence, sparks",
+                int(loop * 1000 / frame_ms), frame_ms,
+                from_field(field, frame_ms=frame_ms, threshold=0.45))
+
+
+@register
 def heart() -> Spec:
     """A 3D heart beating (lub-dub) while it turns."""
     loop = 4.0

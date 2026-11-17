@@ -16,6 +16,7 @@
 
 #include "calib.h"
 #include "candle.h"
+#include "fire.h"
 #include "heart.h"
 #include "fireworks.h"
 #include "helix.h"
@@ -34,6 +35,7 @@
 #define VMOJI_PLAYLIST_ENTRIES \
     &anim_calib,               \
     &anim_candle,              \
+    &anim_fire,                \
     &anim_heart,               \
     &anim_fireworks,           \
     &anim_helix,               \

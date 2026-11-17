@@ -1,7 +1,8 @@
 # Animations
 
-The display can play animated volumes: a candle, a beating heart, fireworks, letters and
-more. They are made on the PC by **voxelgen** (`tools/voxelgen`) and saved as C header files in
+The display can play animated volumes: a candle, a big fire, a beating heart, fireworks,
+letters and more. They are made on the PC by **voxelgen** (`tools/voxelgen`) and saved as C
+header files in
 [`vmoji-fw/animations/`](../vmoji-fw/animations), one per animation, which the firmware
 compiles in. When the rotor spins up, the board plays them on its own.
 
