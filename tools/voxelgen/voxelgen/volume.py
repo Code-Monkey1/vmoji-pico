@@ -24,7 +24,7 @@ NAME_MAX = 15
 
 @dataclass
 class Animation:
-    """A named sequence of frames, ready to be written as a .vma file."""
+    """A named sequence of frames, ready to be written as a C header (animfile.py)."""
 
     name: str
     #: bool array (frames, slices, cols, rows), z = 0 at the bottom.

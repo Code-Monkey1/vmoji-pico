@@ -1,15 +1,15 @@
 # Animations
 
 The display can play animated volumes: a candle, a beating heart, fireworks, letters and
-more. They are made on the PC by **voxelgen** (`tools/voxelgen`), saved as `.vma` files in
-[`vmoji-fw/animations/`](../vmoji-fw/animations), and built into the firmware. When the rotor
-spins up, the board plays them on its own.
+more. They are made on the PC by **voxelgen** (`tools/voxelgen`) and saved as C header files in
+[`vmoji-fw/animations/`](../vmoji-fw/animations), one per animation, which the firmware
+compiles in. When the rotor spins up, the board plays them on its own.
 
 ```mermaid
 flowchart LR
-    src["Scene<br/>(Python, mesh, Blender, text)"] -->|"voxelgen: sample at the LEDs"| vma[".vma files<br/>+ playlist.txt"]
-    vma -->|"build: embed_animations.py"| fw[Firmware image]
-    fw -->|"boot: parse, check CRC"| player[Player]
+    src["Scene<br/>(Python, mesh, Blender, text)"] -->|"voxelgen: sample at the LEDs"| h["heart.h, candle.h, ...<br/>+ playlist.h"]
+    h -->|"#include (animation_table.c)"| fw[Firmware image]
+    fw --> player[Player]
     player -->|"frame changed: decode + bake"| scan[Core 1 scan]
 ```
 
@@ -28,12 +28,12 @@ Then, from `tools/voxelgen`:
 ```bash
 .venv/bin/python -m voxelgen list                 # the built-in animations
 .venv/bin/python -m voxelgen preview heart        # GIF + contact sheet in tools/voxelgen/preview/
-.venv/bin/python -m voxelgen build                # regenerate every built-in .vma
+.venv/bin/python -m voxelgen build                # regenerate every built-in header
 .venv/bin/python -m voxelgen check                # validate the playlist
 ```
 
-Build and flash the firmware as usual ([Firmware](firmware.md)). The files listed in
-[`playlist.txt`](../vmoji-fw/animations/playlist.txt) are embedded, in that order.
+Build and flash the firmware as usual ([Firmware](firmware.md)). The animations included in
+[`playlist.h`](../vmoji-fw/animations/playlist.h) are compiled in, in its order.
 
 On the display:
 
@@ -103,8 +103,10 @@ LED, and the top view (a map, not a real view) ignores the falloff.
 
 ## Making your own
 
-Everything below runs from `tools/voxelgen`. New `.vma` files go to
-`vmoji-fw/animations/` by default; add them to `playlist.txt` to embed them.
+Everything below runs from `tools/voxelgen`. A new animation is written to
+`vmoji-fw/animations/<name>.h` by default; add it to `playlist.h` to compile it in
+([below](#the-playlist-and-the-size-budget)). Names are lowercase C identifiers (`a-z`, `0-9`,
+`_`, at most 15 characters), since they name the file and its C symbols.
 
 ### Text
 
@@ -177,7 +179,7 @@ def bubble() -> Spec:
 ```
 
 `sdf.py` has spheres, boxes, tori, cylinders, capsules, a heart, unions, rotations;
-`scenes.py` has cards and wrapped pictures. `voxelgen build bubble` writes `bubble.vma`.
+`scenes.py` has cards and wrapped pictures. `voxelgen build bubble` writes `bubble.h`.
 
 Each voxel is sampled at several points spread over what its LED really lights: the arc it
 sweeps during its lit window, and the dot's size (`sample.py`). Columns are lit one after
@@ -186,10 +188,12 @@ fall out of the same rule.
 
 ## The playlist and the size budget
 
-[`playlist.txt`](../vmoji-fw/animations/playlist.txt) lists the files to embed, in order;
+[`playlist.h`](../vmoji-fw/animations/playlist.h) is a short C file you edit by hand. To add an
+animation, `#include "<name>.h"` there and add `&anim_<name>` to `VMOJI_PLAYLIST_ENTRIES`, in
+play order; to remove one, delete both lines. `voxelgen check` tells you if the two disagree.
 `A <n>` counts from 0 in that order, and `calib` stays first. A scene marked `manual=True` in
 its `Spec` (a test pattern) is embedded but left out of the auto playlist. A frame is
-`ANGULAR_SLICES` × 8 bytes (384), so a second at 20 frames per second is about 8 KB. The
+`ANGULAR_SLICES` × 8 bytes (384) of flash, so a second at 20 frames per second is about 8 KB. The
 whole playlist must stay under `MAX_TOTAL_BYTES` in `lint.py` (the Pico has 2 MB of flash);
 `check` enforces it, and the firmware loads at most `POV_MAX_CLIPS` animations
 (`MAGIC_FLAGS.h`).
@@ -200,34 +204,45 @@ shorter than a turn are skipped, which is harmless.
 ## Checks
 
 `scripts/check.sh` runs voxelgen's tests and lint, and `voxelgen check` on the playlist: every
-entry must parse, match the firmware's slice count and matrix, and fit the budget. Warnings
+included header must parse, match the firmware's slice count and matrix, be listed exactly
+once, and fit the budget. Warnings
 (not failures) flag empty frames, fills over `MAX_FILL`, and speckle.
 
-The firmware side is covered by host tests: `test_animation` (format, CRC, decode),
+The firmware side is covered by host tests: `test_animation` (sanity check, decode),
 `test_anim_player` (timing), `test_autoshow`, `test_pov_anim`, and `test_animations_embedded`,
-which parses every playlist file with the C reader. That last one is the meeting point of the
-two implementations of the format.
+which compiles the real playlist and decodes every frame. That last one is where the
+generator and the firmware meet.
 
 If you change `ANGULAR_SLICES`, regenerate the animations: the build stops with a message
-naming the first file made for another slice count.
+naming each header made for another slice count.
 
-## The `.vma` format
+## The animation files
 
-One animation per file, little-endian. The header is documented field by field in
-[`animation.h`](../vmoji-fw/anim/animation.h) (the firmware reader) and
-[`vma.py`](../tools/voxelgen/voxelgen/vma.py) (the writer); change both together. In short:
-magic `VMA1`, version, header size (frames start there, so the header can grow), slices,
-columns, rows, encoding, frame count, frame time in ms, fewest loops per playlist turn, flags
-(bit 0: manual only), a 15-character name, and a
-CRC-32 of the header and frames. A frame is one byte per (slice, column), slice-major, bit z
-= height z (0 at the bottom); slices are in scene order.
+Each animation is an ordinary C header, `vmoji-fw/animations/<name>.h`, written by voxelgen
+([`animfile.py`](../tools/voxelgen/voxelgen/animfile.py)). It holds, in order:
+
+- a comment: the name and title, frame count and duration, geometry, whether it is manual
+  only, and the command that made it;
+- a `_Static_assert` that the firmware has the slice count and matrix it was made for;
+- `anim_<name>_frames`, a `static const uint8_t` array, one row per frame: one byte per
+  (slice, column), slice-major, bit z = height z (0 at the bottom), slices in scene order;
+- `anim_<name>`, an `AnimClip` ([`animation.h`](../vmoji-fw/anim/animation.h)) with the name,
+  frame count, frame time in ms, fewest loops per playlist turn and flags (bit 0: manual
+  only).
+
+Only [`animation_table.c`](../vmoji-fw/anim/animation_table.c) includes them, through
+`playlist.h`, so the frames are compiled once. Don't edit them by hand: regenerate. voxelgen
+can read them back (`preview`, `info`, `check`), as long as they keep the layout it writes.
 
 ## Troubleshooting
 
-- **`animations: 0 loaded, N rejected` in the log.** The files don't match the firmware: run
-  `voxelgen check`, which says why.
-- **The build fails with "was made for N slices".** Regenerate with `voxelgen build` after
-  changing `ANGULAR_SLICES`.
+- **`animation N rejected: ...` in the log.** A hand-edited `AnimClip` with no frames, a zero
+  frame time or no name; regenerate the header.
+- **The build fails with "was generated for N slices".** Regenerate with `voxelgen build`
+  after changing `ANGULAR_SLICES` (and Blender or mesh animations with their own command,
+  written at the top of their header).
+- **The build fails with "'anim_x' undeclared".** `playlist.h` lists an animation it doesn't
+  include; `voxelgen check` says which.
 - **Auto-show never starts.** It needs steady index pulses: check `?` reports a sensible
   `rpm`, and that no host command took over (send `A auto`). It ignores sim mode.
 - **An animation looks mirrored or runs backwards.** See the `calib` table above.

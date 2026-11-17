@@ -17,7 +17,7 @@ Runs, in order, and reports each:
   1. Firmware host tests (CMake + CTest in build-host-tests/, no board needed)
   2. Dashboard tests and lint (pytest + ruff, in tools/dashboard/.venv)
   3. Animation generator tests and lint (pytest + ruff, in tools/voxelgen/.venv)
-  4. Animation playlist (every vmoji-fw/animations/playlist.txt entry parses and
+  4. Animation playlist (every header vmoji-fw/animations/playlist.h includes parses and
      matches the firmware geometry: python -m voxelgen check)
   5. Doc links (every relative link in README.md, AGENTS.md and docs/ must exist)
   6. The collision check's verdicts, against a fake OpenSCAD (seconds; no real render)

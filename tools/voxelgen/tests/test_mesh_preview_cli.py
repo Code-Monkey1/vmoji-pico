@@ -5,7 +5,7 @@ import struct
 import numpy as np
 import pytest
 
-from voxelgen import cli, mesh, preview, vma
+from voxelgen import animfile, cli, mesh, preview
 from voxelgen.sample import NORMAL, Sampler
 from voxelgen.volume import Animation
 
@@ -83,10 +83,10 @@ def test_cli_mesh_respects_a_framed_export(tmp_path, cube_tris):
         path = tmp_path / f"c{flag}.npz"
         np.savez(path, tris=small, offsets=np.array([0, 12]), fps=np.array(20.0),
                  fitted=np.array(flag))
-        out = tmp_path / f"c{flag}.vma"
+        out = tmp_path / f"c{flag}.h"
         assert cli.main(["mesh", str(path), "--name", "c", "--out", str(out),
                          "--slices", "48"]) == 0
-        anim = vma.read(out)
+        anim = animfile.read(out)
         assert anim.frame_ms == 50
         assert anim.frames[0][:, [0, 7]].any() == expect_outer
 
@@ -109,32 +109,47 @@ def test_preview_images(geom):
     assert preview.slices_image(frame).size[0] > 0
 
 
+PLAYLIST = """// test playlist
+#include "calib.h"
+#include "rings.h"   // a comment
+#define VMOJI_PLAYLIST_ENTRIES \\
+    &anim_calib, \\
+    &anim_rings
+"""
+
+
 def test_cli_build_check_info(tmp_path, capsys):
     out = tmp_path / "anims"
     assert cli.main(["build", "calib", "rings", "--out", str(out)]) == 0
-    (out / "playlist.txt").write_text("# test\ncalib.vma\nrings.vma  # comment\n")
-    assert cli.read_playlist(out / "playlist.txt") == ["calib.vma", "rings.vma"]
-    assert cli.main(["info", str(out / "calib.vma")]) == 0
-    status = cli.main(["check", "--playlist", str(out / "playlist.txt")])
+    (out / "playlist.h").write_text(PLAYLIST)
+    assert animfile.read_playlist(out / "playlist.h") == (["calib.h", "rings.h"],
+                                                         ["calib", "rings"])
+    assert cli.main(["info", str(out / "calib.h")]) == 0
+    status = cli.main(["check", "--playlist", str(out / "playlist.h")])
     text = capsys.readouterr().out
     # The firmware's slice count decides whether these match; both outcomes print.
     assert ("ok" in text) == (status == 0)
 
 
-def test_cli_check_reports_missing_and_damaged(tmp_path, capsys):
-    good = Animation("a", np.zeros((1, 48, 8, 8), bool))
-    vma.write(good, tmp_path / "a.vma")
-    (tmp_path / "b.vma").write_bytes(b"junk")
-    (tmp_path / "playlist.txt").write_text("a.vma\nb.vma\nc.vma\n")
-    assert cli.main(["check", "--playlist", str(tmp_path / "playlist.txt")]) == 1
+def test_cli_check_reports_problems(tmp_path, capsys):
+    animfile.write(Animation("a", np.ones((1, 48, 8, 8), bool)), tmp_path / "a.h")
+    animfile.write(Animation("d", np.ones((1, 48, 8, 8), bool)), tmp_path / "d.h")
+    (tmp_path / "b.h").write_text("// not an animation\n")
+    (tmp_path / "playlist.h").write_text(
+        '#include "a.h"\n#include "b.h"\n#include "c.h"\n#include "d.h"\n'
+        "#define VMOJI_PLAYLIST_ENTRIES &anim_a, &anim_e\n")
+    assert cli.main(["check", "--playlist", str(tmp_path / "playlist.h")]) == 1
     text = capsys.readouterr().out
-    assert "b.vma" in text and "c.vma" in text
+    assert "b.h" in text            # unparsable
+    assert "c.h" in text            # missing
+    assert "anim_e" in text         # listed, never included
+    assert "d.h is included but listed 0 times" in text
 
 
 def test_cli_text(tmp_path):
-    out = tmp_path / "t.vma"
+    out = tmp_path / "t.h"
     assert cli.main(["text", "HI", "--name", "hi", "--out", str(out), "--slices", "48"]) == 0
-    anim = vma.read(out)
+    anim = animfile.read(out)
     assert anim.name == "hi" and len(anim.frames) == 12
 
 
@@ -160,13 +175,13 @@ def test_voxelize_tolerates_a_missing_face(cube_tris):
 
 
 def test_cli_text_short_scroll_and_spin_loop(tmp_path):
-    out = tmp_path / "a.vma"
+    out = tmp_path / "a.h"
     assert cli.main(["text", "A", "--name", "a1", "--out", str(out), "--slices", "48"]) == 0
-    anim = vma.read(out)
+    anim = animfile.read(out)
     # One copy of the glyph per frame, never two side by side.
     assert anim.frames[0].any()
     assert len(anim.frames) == 9  # glyph (6 columns) padded to 9
-    out = tmp_path / "s.vma"
+    out = tmp_path / "s.h"
     assert cli.main(["text", "AB", "--name", "s", "--mode", "spin", "--out", str(out),
                      "--slices", "48"]) == 0
-    assert len(vma.read(out).frames) == 2 * (600 // 90)
+    assert len(animfile.read(out).frames) == 2 * (600 // 90)

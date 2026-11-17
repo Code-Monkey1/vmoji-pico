@@ -80,10 +80,10 @@ include path, so headers are included by bare name.
 | `display/` | `matrix.c`, `boot_demo.c` | Static mode: row scan, glyphs, scores, boot animation |
 | `pov/` | `geometry.h`, `volume.c`, `volume_codec.c`, `volumes_builtin.c` | Voxels, voxel → matrix mapping, bake, built-in shapes |
 | `scan/` | `pio_scan.c`, `scan_timing.c`, `pov_service.c`, `pov_runtime.c`, `core1_cmd.h`, `app_mode.h` | Core-1 timed output and its schedule, the core-0 state machine, multicore glue |
-| `anim/` | `animation.c`, `anim_player.c`, `autoshow.c`, `animation_blobs.h` | `.vma` reader, frame timing, auto-show ([Animations](animations.md)) |
+| `anim/` | `animation.c`, `anim_player.c`, `autoshow.c`, `animation_table.c` | Frame decoder, frame timing, auto-show, the compiled-in playlist ([Animations](animations.md)) |
 | `rotation/` | `rotation_sync.c`, `rotation_estimator.c`, `ir_debounce.c` | IR index, period estimate, debounce |
 | `link/` | `commands.c`, `uart_link.c`, `telemetry.cpp`, `telemetry_frame.h`, `telemetry_flags.h` | [Commands](commands.md), [Telemetry](telemetry.md) |
-| `animations/`, `scripts/` | `playlist.txt` and `.vma` files; `embed_animations.py`, build helpers | The embedded animations; build-time and setup scripts |
+| `animations/`, `scripts/` | `playlist.h` and one generated header per animation; build helpers | The animations compiled in; build and setup scripts |
 
 ## Conventions
 

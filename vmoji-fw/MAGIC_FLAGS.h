@@ -47,7 +47,7 @@
  *
  * 48: the LED dot is about 13 degrees wide at the outer radius, so slices finer
  * than about 7.5 degrees buy little, and 48 divides by 2, 3, 4, 6, 8 and 12.
- * Animations (.vma files) are generated for this exact count: change it, and
+ * Animations (the headers in animations/) are generated for this exact count: change it, and
  * regenerate them (tools/voxelgen, docs/animations.md); the build refuses a
  * mismatch.
  */

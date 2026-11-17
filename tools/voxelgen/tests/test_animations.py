@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from voxelgen import animations, lint, vma
+from voxelgen import animations, animfile, lint
 from voxelgen.volume import NAME_MAX, Animation
 
 
@@ -26,7 +26,7 @@ def test_every_animation_builds_and_lints_clean(built):
         assert anim.matches(g), name
         errors = [f for f in lint.lint(anim, g) if f.level == "error"]
         assert not errors, (name, errors)
-        assert vma.from_bytes(vma.to_bytes(anim)).frames.shape == anim.frames.shape
+        assert animfile.from_text(animfile.to_text(anim)).frames.shape == anim.frames.shape
 
 
 def test_animations_loop_smoothly(built):
@@ -71,7 +71,6 @@ def test_lint_findings(geom):
 
 
 def test_lint_reserved_names(geom):
-    for name in ("all", "auto", "off", "?", "3d"):
+    for name in ("all", "auto", "off", "3d", "Heart", "a-b"):
         anim = Animation(name, np.ones((1, 48, 8, 8), bool))
-        assert any(f.level == "error" and "A command" in f.message
-                   for f in lint.lint(anim, geom)), name
+        assert any(f.level == "error" for f in lint.lint(anim, geom)), name

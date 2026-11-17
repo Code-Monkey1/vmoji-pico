@@ -31,7 +31,7 @@ int pov_runtime_volume_id(void);
  */
 void pov_runtime_service(void);
 
-/** Log how many embedded animations loaded (call once telemetry is up). */
+/** Log how many compiled-in animations loaded (call once telemetry is up). */
 void pov_runtime_report_animations(void);
 
 /**

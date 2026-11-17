@@ -84,7 +84,7 @@ int pov_service_volume_id(const PovService *svc);
 
 void pov_service_request_rebake(PovService *svc);
 
-/** The animations to choose from (parsed at boot); they must outlive the service. */
+/** The animations to choose from (checked at boot); they must outlive the service. */
 void pov_service_set_clips(PovService *svc, const AnimClip *clips, uint8_t count);
 
 /** Loop animation `index` instead of the built-in volume. False if out of range. */

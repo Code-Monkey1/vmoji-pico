@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .animfile import NAME_RE
 from .geometry import DisplayGeometry
 from .volume import Animation, fill_ratio, neighbours_lit
 
@@ -29,7 +30,7 @@ MAX_TOTAL_BYTES = 768 * 1024
 #: Most animations the firmware loads (POV_MAX_CLIPS in vmoji-fw/MAGIC_FLAGS.h).
 MAX_CLIPS = 32
 #: Names the `A` command reads as keywords, so a clip with one can't be chosen by name.
-RESERVED_NAMES = {"all", "auto", "off", "?"}
+RESERVED_NAMES = {"all", "auto", "off"}
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,10 @@ def lint(anim: Animation, geometry: DisplayGeometry) -> list[Finding]:
     def warn(msg: str) -> None:
         found.append(Finding("warning", msg))
 
-    if anim.name in RESERVED_NAMES or anim.name[0].isdigit():
+    if not NAME_RE.match(anim.name):
+        error(f"name {anim.name!r} must be a lowercase C identifier (a-z, 0-9, _), "
+              "15 characters at most: it names the header and its C symbols")
+    elif anim.name in RESERVED_NAMES:
         error(f"name {anim.name!r} can't be picked by name with the A command "
               "(a keyword, or starts with a digit)")
     if not anim.matches(geometry):
@@ -81,8 +85,8 @@ def lint(anim: Animation, geometry: DisplayGeometry) -> list[Finding]:
 
 def summary(anim: Animation) -> str:
     fill = fill_ratio(anim.frames)
-    size = 36 + anim.frames[0].size // anim.rows * len(anim.frames)
+    size = anim.slices * anim.cols * len(anim.frames)
     return (f"{anim.name}{' (manual)' if anim.manual else ''}: "
             f"{len(anim.frames)} frames x {anim.frame_ms} ms "
             f"({anim.duration_ms / 1000:.1f} s), {anim.slices} slices, "
-            f"fill {fill.min():.0%}..{fill.max():.0%}, {size} bytes")
+            f"fill {fill.min():.0%}..{fill.max():.0%}, {size} bytes of frames")

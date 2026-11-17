@@ -55,8 +55,9 @@ set(VMOJI_SOURCES
     anim/animation.c
     anim/anim_player.c
     anim/autoshow.c
+    anim/animation_table.c
     )
-add_executable(vmoji ${VMOJI_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c)
+add_executable(vmoji ${VMOJI_SOURCES})
 
 # Sources include each other's headers by bare name ("volume.h"), so every area
 # folder is on the include path. MAGIC_FLAGS.h sits at the top.
@@ -69,25 +70,14 @@ set(VMOJI_INCLUDE_DIRS
     ${CMAKE_CURRENT_LIST_DIR}/anim
     ${CMAKE_CURRENT_LIST_DIR}/rotation
     ${CMAKE_CURRENT_LIST_DIR}/link
+    ${CMAKE_CURRENT_LIST_DIR}/animations
     )
 target_include_directories(vmoji PRIVATE ${VMOJI_INCLUDE_DIRS})
 
-# The animations listed in animations/playlist.txt, embedded as byte arrays
-# (docs/animations.md). Regenerated whenever the playlist, a .vma file or the
-# script changes; the generated file asserts the slice count at compile time.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(VMOJI_PLAYLIST ${CMAKE_CURRENT_LIST_DIR}/animations/playlist.txt)
-file(GLOB VMOJI_ANIMATIONS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/animations/*.vma)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VMOJI_PLAYLIST})
-add_custom_command(
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
-    COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/scripts/embed_animations.py
-            --playlist ${VMOJI_PLAYLIST}
-            --out ${CMAKE_CURRENT_BINARY_DIR}/animations_data.c
-    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/scripts/embed_animations.py ${VMOJI_PLAYLIST}
-            ${VMOJI_ANIMATIONS}
-    COMMENT "Embedding the animation playlist"
-    VERBATIM)
+# The animations are generated C headers in animations/, included through
+# animations/playlist.h by anim/animation_table.c (docs/animations.md). No build
+# step: regenerating them is voxelgen's job, and a header made for another
+# ANGULAR_SLICES stops the compile with a message saying so.
 
 # Warnings on, but only for our own translation units: the SDK and TinyUSB are
 # compiled into this same target and are not warning-clean, so a target-wide

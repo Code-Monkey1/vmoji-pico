@@ -10,7 +10,7 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
   pov/sim mode. See `docs/firmware.md`.
 - `tests/firmware/`: host-side (PC) tests for the firmware logic, no SDK or board needed.
 - `tools/dashboard/`: PySide6 telemetry dashboard. See `docs/dashboard.md`.
-- `tools/voxelgen/`: animation generator (numpy, Pillow) writing the `.vma` files in
+- `tools/voxelgen/`: animation generator (numpy, Pillow) writing the animation headers in
   `vmoji-fw/animations/`. See `docs/animations.md`.
 - `3D/`: OpenSCAD mechanics. See `docs/mechanics.md`, `docs/printing.md`, `docs/assembly.md`.
 - `.devcontainer/`: ready-made environment for Zed. Keep its apt list in step with
@@ -40,9 +40,10 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
 - The telemetry wire format has two implementations (C++ and Python). Change them together,
   following the steps in `docs/telemetry.md`. Layouts are append-only: every shipped size stays
   decodable.
-- The `.vma` animation format also has two: `vmoji-fw/anim/animation.c` reads, voxelgen's `vma.py`
-  writes. Change them together; `test_animations_embedded` parses every playlist file in C.
-  Animations are generated for one `ANGULAR_SLICES`: change it, regenerate them.
+- The animation headers in `vmoji-fw/animations/` have two sides: voxelgen's `animfile.py`
+  writes (and reads back) them, `vmoji-fw/anim/animation.c` decodes the frames. Change them
+  together; `test_animations_embedded` compiles and decodes the real playlist. Animations are
+  generated for one `ANGULAR_SLICES`: change it, regenerate them.
 - OpenSCAD parts all derive from one shared params file. The layout asserts and the collision
   script are the safety net: don't weaken or bypass them to make a build pass.
 - Coil-safe rule: no metal in the TX-RX coil gap.

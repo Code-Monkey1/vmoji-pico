@@ -1,9 +1,9 @@
 """Command line: python -m voxelgen <command> --help (run from tools/voxelgen).
 
     list                   the built-in animations
-    build [NAME ...]       write .vma files (default: all built-ins) to vmoji-fw/animations
+    build [NAME ...]       write animation headers (default: all built-ins)
     preview FILE|NAME      GIF / contact sheet / raw slices of an animation
-    info FILE ...          header and statistics of .vma files
+    info FILE ...          size and statistics of animation headers
     check                  validate the firmware playlist (scripts/check.sh runs this)
     text "HELLO"           an animation from text, on a card
     mesh MODEL             an animation from an OBJ/STL model or a Blender export
@@ -17,25 +17,15 @@ from pathlib import Path
 
 import numpy as np
 
-from . import animations, font, lint, mesh, preview, vma
+from . import animations, animfile, font, lint, mesh, preview
 from .geometry import FIRMWARE_DIR, REPO_ROOT, DisplayGeometry, default_geometry
 from .sample import FINE, NORMAL, Sampler
 from .scenes import card
 from .volume import Animation, shell
 
 ANIM_DIR = FIRMWARE_DIR / "animations"
-PLAYLIST = ANIM_DIR / "playlist.txt"
+PLAYLIST = ANIM_DIR / "playlist.h"
 PREVIEW_DIR = REPO_ROOT / "tools" / "voxelgen" / "preview"  # git-ignored
-
-
-def read_playlist(path: Path = PLAYLIST) -> list[str]:
-    """File names listed in a playlist: one per line, '#' starts a comment."""
-    names = []
-    for line in path.read_text().splitlines():
-        entry = line.split("#", 1)[0].strip()
-        if entry:
-            names.append(entry)
-    return names
 
 
 def _geometry(args: argparse.Namespace) -> DisplayGeometry:
@@ -47,8 +37,8 @@ def _geometry(args: argparse.Namespace) -> DisplayGeometry:
 
 def _load(target: str, geometry: DisplayGeometry) -> Animation:
     path = Path(target)
-    if path.suffix == ".vma" or path.exists():
-        return vma.read(path)
+    if path.suffix == ".h" or path.exists():
+        return animfile.read(path)
     return animations.get(target).build(geometry)
 
 
@@ -67,7 +57,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     out = Path(args.out)
     for name in names:
         anim = animations.get(name).build(g)
-        path = vma.write(anim, out / f"{name}.vma")
+        path = animfile.write(anim, out / f"{name}.h",
+                              f"python -m voxelgen build {name}")
         print(lint.summary(anim), "->", path)
         for finding in lint.lint(anim, g):
             print("   ", finding)
@@ -106,8 +97,8 @@ def cmd_info(args: argparse.Namespace) -> int:
     status = 0
     for target in args.files:
         try:
-            anim = vma.read(target)
-        except (OSError, vma.VmaError) as exc:
+            anim = animfile.read(target)
+        except (OSError, animfile.AnimFileError) as exc:
             print(f"{target}: {exc}")
             status = 1
             continue
@@ -118,39 +109,53 @@ def cmd_info(args: argparse.Namespace) -> int:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    """Every playlist entry must exist, parse, and match the firmware geometry."""
+    """playlist.h: every included header must parse, match the firmware
+    geometry and be listed once in VMOJI_PLAYLIST_ENTRIES, and vice versa."""
     g = default_geometry()
     playlist = Path(args.playlist)
     errors = 0
     total = 0
-    names = read_playlist(playlist)
-    if not names:
-        print(f"{playlist}: empty playlist")
+    try:
+        includes, entries = animfile.read_playlist(playlist)
+    except OSError as exc:
+        print(f"error: {exc}")
         return 1
-    seen: set[str] = set()
-    for entry in names:
-        path = playlist.parent / entry
+    if not entries:
+        print(f"{playlist}: empty playlist (no VMOJI_PLAYLIST_ENTRIES)")
+        return 1
+    names: dict[str, str] = {}  # animation name -> header file
+    for header in includes:
         try:
-            anim = vma.read(path)
-        except (OSError, vma.VmaError) as exc:
-            print(f"error: {entry}: {exc}")
+            anim = animfile.read(playlist.parent / header)
+        except (OSError, animfile.AnimFileError) as exc:
+            print(f"error: {header}: {exc}")
             errors += 1
             continue
-        if anim.name in seen:
-            print(f"error: {entry}: duplicate animation name {anim.name!r}")
+        if header != f"{anim.name}.h":
+            print(f"error: {header}: holds anim_{anim.name}; name the file {anim.name}.h")
             errors += 1
-        seen.add(anim.name)
-        total += path.stat().st_size
+        names[anim.name] = header
+        total += anim.frames.shape[0] * anim.slices * anim.cols
         for finding in lint.lint(anim, g):
-            print(f"{finding.level}: {entry}: {finding.message}")
+            print(f"{finding.level}: {header}: {finding.message}")
             errors += finding.level == "error"
-    if len(names) > lint.MAX_CLIPS:
-        print(f"error: {len(names)} animations, the firmware loads at most {lint.MAX_CLIPS}")
+    for name in entries:
+        if name not in names:
+            print(f"error: VMOJI_PLAYLIST_ENTRIES lists anim_{name}, but no included "
+                  "header defines it")
+            errors += 1
+    for name, header in names.items():
+        if entries.count(name) != 1:
+            print(f"error: {header} is included but listed {entries.count(name)} times in "
+                  "VMOJI_PLAYLIST_ENTRIES (once expected)")
+            errors += 1
+    if len(entries) > lint.MAX_CLIPS:
+        print(f"error: {len(entries)} animations, the firmware loads at most {lint.MAX_CLIPS}")
         errors += 1
     if total > lint.MAX_TOTAL_BYTES:
-        print(f"error: playlist is {total} bytes, over {lint.MAX_TOTAL_BYTES}")
+        print(f"error: playlist is {total} bytes of frames, over {lint.MAX_TOTAL_BYTES}")
         errors += 1
-    print(f"{len(names)} animations, {total} bytes, {errors} errors"
+    print(f"{len(entries)} animations, {total} bytes of frames, {errors} errors"
           + (" - ok" if not errors else ""))
     return 1 if errors else 0
 
@@ -180,7 +185,8 @@ def cmd_text(args: argparse.Namespace) -> int:
             ch = font.glyph(args.text[i // per])
             frames.append(sampler.frame(card(ch, g, angle, top_row=1)))
     anim = Animation(args.name, np.stack(frames), args.frame_ms)
-    path = vma.write(anim, args.out or ANIM_DIR / f"{args.name}.vma")
+    path = animfile.write(anim, args.out or ANIM_DIR / f"{args.name}.h",
+                          "python -m voxelgen " + " ".join(sys.argv[1:]))
     print(lint.summary(anim), "->", path)
     return 0
 
@@ -203,7 +209,8 @@ def cmd_mesh(args: argparse.Namespace) -> int:
         print(f"\rframe {i + 1}/{n}", end="", file=sys.stderr)
     print(file=sys.stderr)
     anim = Animation(args.name, np.stack(frames), frame_ms)
-    path = vma.write(anim, args.out or ANIM_DIR / f"{args.name}.vma")
+    path = animfile.write(anim, args.out or ANIM_DIR / f"{args.name}.h",
+                          "python -m voxelgen " + " ".join(sys.argv[1:]))
     print(lint.summary(anim), "->", path)
     for finding in lint.lint(anim, g):
         print("   ", finding)
@@ -222,7 +229,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("list", help="list the built-in animations").set_defaults(fn=cmd_list)
 
-    p = with_slices(sub.add_parser("build", help="write built-in animations as .vma"))
+    p = with_slices(sub.add_parser("build", help="write built-in animations as C headers"))
     p.add_argument("names", nargs="*", help="animations to build (default: all)")
     p.add_argument("--out", default=str(ANIM_DIR), help="output directory")
     p.add_argument("--preview", metavar="DIR",
@@ -230,7 +237,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_build)
 
     p = with_slices(sub.add_parser("preview", help="render an animation to images"))
-    p.add_argument("target", help="a .vma file or a built-in animation name")
+    p.add_argument("target", help="an animation header (.h) or a built-in animation name")
     p.add_argument("--out-dir", default=str(PREVIEW_DIR), help="where the images go")
     p.add_argument("--azimuth", type=float, default=0.0, help="viewer direction, degrees")
     p.add_argument("--elevation", type=float, default=20.0, help="viewer height, degrees")
@@ -239,17 +246,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--frame", type=int, default=0, help="frame for the raw slices image")
     p.set_defaults(fn=cmd_preview)
 
-    p = sub.add_parser("info", help="describe .vma files")
+    p = sub.add_parser("info", help="describe animation headers")
     p.add_argument("files", nargs="+")
     p.set_defaults(fn=cmd_info)
 
-    p = sub.add_parser("check", help="validate the firmware playlist")
+    p = sub.add_parser("check", help="validate the firmware playlist (playlist.h)")
     p.add_argument("--playlist", default=str(PLAYLIST))
     p.set_defaults(fn=cmd_check)
 
     p = with_slices(sub.add_parser("text", help="text on a card"))
     p.add_argument("text", help=f"characters from: {font.supported()}")
-    p.add_argument("--name", required=True, help="animation name, at most 15 characters")
+    p.add_argument("--name", required=True,
+                   help="animation name: a lowercase C identifier, 15 characters at most")
     p.add_argument("--mode", choices=("scroll", "spin"), default="scroll",
                    help="scroll across a still card, or one character at a time on a "
                         "turning card")
@@ -259,12 +267,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--turn-deg", type=float,
                    help="spin mode: turn per frame (default: about 7.5, adjusted so the "
                         "loop is whole turns)")
-    p.add_argument("--out", help="output .vma (default: vmoji-fw/animations/NAME.vma)")
+    p.add_argument("--out", help="output header (default: vmoji-fw/animations/NAME.h)")
     p.set_defaults(fn=cmd_text)
 
     p = with_slices(sub.add_parser("mesh", help="a model or a Blender export as voxels"))
     p.add_argument("model", help=".obj, .stl, or .npz from voxelgen/blender/export_frames.py")
-    p.add_argument("--name", required=True, help="animation name, at most 15 characters")
+    p.add_argument("--name", required=True,
+                   help="animation name: a lowercase C identifier, 15 characters at most")
     p.add_argument("--frames", type=int, help="frame count (default: the model's frames)")
     p.add_argument("--frame-ms", type=int, help="default: from the export's fps, else 40")
     p.add_argument("--turns", type=float, default=0.0,
@@ -279,7 +288,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--half-height", type=float, default=0.95, help="fit half height")
     p.add_argument("--threshold", type=float, default=0.5,
                    help="share of a voxel's samples that must be inside")
-    p.add_argument("--out", help="output .vma (default: vmoji-fw/animations/NAME.vma)")
+    p.add_argument("--out", help="output header (default: vmoji-fw/animations/NAME.h)")
     p.set_defaults(fn=cmd_mesh)
     return ap
 

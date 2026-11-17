@@ -17,7 +17,7 @@ truth.*
 | [`vmoji-fw/`](vmoji-fw) | Firmware: C/C++ on the Pico SDK |
 | [`tests/firmware/`](tests/firmware) | Firmware logic tests that run on your PC |
 | [`tools/dashboard/`](tools/dashboard) | Desktop telemetry dashboard (Python, PySide6) |
-| [`tools/voxelgen/`](tools/voxelgen) | Animation generator: scenes, meshes, Blender exports → `.vma` files |
+| [`tools/voxelgen/`](tools/voxelgen) | Animation generator: scenes, meshes, Blender exports → C headers for the firmware |
 | [`3D/`](3D) | 3D-printable mechanics (OpenSCAD) |
 | [`docs/`](docs) | Documentation |
 | [`scripts/`](scripts) | Repo-wide helpers: `doctor.sh` (setup check), `check.sh` (all tests) |

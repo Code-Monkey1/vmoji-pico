@@ -2,7 +2,7 @@
 
 #include "MAGIC_FLAGS.h"
 #include "animation.h"
-#include "animation_blobs.h"
+#include "animation_table.h"
 #include "autoshow.h"
 #include "core1_cmd.h"
 #include "pio_scan.h"
@@ -188,19 +188,19 @@ static void core1_entry(void)
     }
 }
 
-/* Parse every embedded animation once; a bad one is skipped (and counted). */
+/* Check every compiled-in animation once (kAnimTable); a bad one is skipped
+ * (and counted), the good ones are copied into g_clips in playlist order. */
 static void load_animations(void)
 {
     g_clip_count = 0;
     g_clip_rejects = 0;
-    for (unsigned i = 0; i < kAnimBlobCount; i++) {
+    for (unsigned i = 0; i < kAnimTableCount; i++) {
         if (g_clip_count >= POV_MAX_CLIPS) {
-            g_clip_rejects += kAnimBlobCount - i;
+            g_clip_rejects += kAnimTableCount - i;
             break;
         }
-        if (animation_parse(kAnimBlobs[i].data, kAnimBlobs[i].size,
-                            &g_clips[g_clip_count]) == ANIM_OK) {
-            g_clip_count++;
+        if (animation_check(kAnimTable[i]) == NULL) {
+            g_clips[g_clip_count++] = *kAnimTable[i];
         } else {
             g_clip_rejects++;
         }
@@ -268,12 +268,11 @@ void pov_runtime_report_animations(void)
     snprintf(line, sizeof(line), "animations: %u loaded, %u rejected", (unsigned)g_clip_count,
              g_clip_rejects);
     telemetry_log(line);
-    /* Say why, for each reject: parsing again is cheap next to a boot. */
-    for (unsigned i = 0; g_clip_rejects > 0 && i < kAnimBlobCount; i++) {
-        AnimClip probe;
-        AnimStatus st = animation_parse(kAnimBlobs[i].data, kAnimBlobs[i].size, &probe);
-        if (st != ANIM_OK) {
-            snprintf(line, sizeof(line), "animation %u rejected: %s", i, animation_status_str(st));
+    /* Say why, for each reject. */
+    for (unsigned i = 0; g_clip_rejects > 0 && i < kAnimTableCount; i++) {
+        const char *why = animation_check(kAnimTable[i]);
+        if (why != NULL) {
+            snprintf(line, sizeof(line), "animation %u rejected: %s", i, why);
             telemetry_log(line);
         } else if (i >= POV_MAX_CLIPS) {
             snprintf(line, sizeof(line), "animation %u skipped: over POV_MAX_CLIPS", i);
