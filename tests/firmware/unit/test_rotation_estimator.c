@@ -39,14 +39,19 @@ int main(void)
     TEST_CHECK(!hand.hand_spin); /* production is the default build */
     hand.hand_spin = true;       /* as with -DROTATION_HAND_SPIN=1 */
     uint64_t t = 1000000ull;
-    const uint32_t medium_gap = (ROT_EST_SYNC_LOSS_US + ROT_EST_MAX_PERIOD_US) / 2u;
+    /* A slow hand rhythm, near the floor: sync holds between pulses (the loss
+     * delay follows the period) and the estimate converges on it. */
+    const uint32_t medium_gap = ROT_EST_MAX_PERIOD_US * 9u / 10u;
     for (int i = 0; i < 40; i++) {
         rotation_estimator_note_edge(&hand, t);
         TEST_CHECK(hand.sync_ok);
-        TEST_CHECK(rotation_estimator_check_loss(&hand, t + ROT_EST_SYNC_LOSS_US + 1ull));
+        TEST_CHECK(!rotation_estimator_check_loss(&hand, t + medium_gap - 1000ull));
         t += medium_gap;
     }
     TEST_CHECK(hand.period_us > medium_gap - 10u && hand.period_us <= medium_gap);
+    /* A pause of a few periods loses sync; by hand the gap still counts. */
+    TEST_CHECK(rotation_estimator_check_loss(&hand, t - medium_gap +
+                                             rotation_estimator_loss_timeout_us(&hand) + 1ull));
 
     /* Slower than the period limit: sync still flashes on each pulse, but the estimate
      * ignores the gap, so rpm keeps its previous value. */
@@ -136,8 +141,30 @@ int main(void)
     RotationEstimator slow;
     rotation_estimator_init(&slow, ROTATION_SIM_PERIOD_US);
     rotation_estimator_note_edge(&slow, 1000000ull);
-    rotation_estimator_note_edge(&slow, 1000000ull + ROT_EST_SYNC_LOSS_US + 1000ull);
-    TEST_CHECK_EQ_U32(slow.period_us, ROTATION_SIM_PERIOD_US);
+    rotation_estimator_note_edge(&slow, 1000000ull + ROT_EST_MAX_PERIOD_US + 1000ull);
+    TEST_CHECK_EQ_U32(slow.period_us, ROTATION_SIM_PERIOD_US); /* under 60 RPM: refused */
+
+    /* 60 RPM works: a 1 s period is accepted and sync holds between pulses. */
+    RotationEstimator floor60;
+    rotation_estimator_init(&floor60, ROTATION_SIM_PERIOD_US);
+    uint64_t tf = 1000000ull;
+    for (int i = 0; i < 5; i++) {
+        rotation_estimator_note_edge(&floor60, tf);
+        TEST_CHECK(!rotation_estimator_check_loss(&floor60, tf + 999000ull));
+        tf += 1000000ull;
+    }
+    TEST_CHECK_EQ_U32(floor60.period_us, 1000000u);
+    TEST_CHECK_EQ_U32(rotation_estimator_rpm(&floor60), 60u);
+    /* The loss delay follows the speed: 3 periods, at least the minimum. */
+    TEST_CHECK_EQ_U32(rotation_estimator_loss_timeout_us(&floor60), 3000000u);
+    RotationEstimator quick;
+    rotation_estimator_init(&quick, ROTATION_SIM_PERIOD_US);
+    TEST_CHECK_EQ_U32(rotation_estimator_loss_timeout_us(&quick), ROT_EST_MAX_PERIOD_US);
+    rotation_estimator_note_edge(&quick, 1000000ull);
+    rotation_estimator_note_edge(&quick, 1000000ull + 10000ull); /* 6000 RPM */
+    TEST_CHECK_EQ_U32(rotation_estimator_loss_timeout_us(&quick), ROT_EST_LOSS_MIN_US);
+    rotation_estimator_note_edge(&quick, 1000000ull + 20000ull);
+    TEST_CHECK(rotation_estimator_check_loss(&quick, 1020000ull + ROT_EST_LOSS_MIN_US + 1ull));
 
     return test_finish("rotation_estimator");
 }

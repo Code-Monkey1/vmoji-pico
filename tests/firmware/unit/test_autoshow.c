@@ -1,6 +1,7 @@
 #include "test_harness.h"
 
 #include "autoshow.h"
+#include "rotation_estimator.h"
 
 static RotationSnapshot g_rot;
 static uint32_t g_now;
@@ -67,7 +68,7 @@ static void test_implausible_periods_never_start(void)
     /* Contact bounce faster than any real rotor (2 ms) ... */
     TEST_CHECK_EQ_INT(pulses_until_start(&a, 2000u, 40), -1);
     /* ... or a hand turning it slower than the estimator accepts. */
-    TEST_CHECK_EQ_INT(pulses_until_start(&a, 600000u, 40), -1);
+    TEST_CHECK_EQ_INT(pulses_until_start(&a, ROT_EST_MAX_PERIOD_US + 200000u, 40), -1);
 }
 
 static void test_missed_revolutions_restart_the_count(void)
@@ -93,12 +94,15 @@ static void test_stops_when_the_rotor_stops(void)
     autoshow_init(&a, true);
     TEST_CHECK(pulses_until_start(&a, 50000u, 40) > 0);
     uint32_t last = g_now;
-    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, last + AUTOSHOW_STOP_US), AUTOSHOW_NONE);
-    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, last + AUTOSHOW_STOP_US + 1u), AUTOSHOW_STOP);
+    /* At 50 ms a turn, 3 periods is under the minimum: the minimum applies. */
+    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, last + AUTOSHOW_STOP_MIN_US), AUTOSHOW_NONE);
+    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, last + AUTOSHOW_STOP_MIN_US + 1u),
+                      AUTOSHOW_STOP);
     TEST_CHECK_EQ_INT(autoshow_state(&a), AUTOSHOW_WAITING);
-    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, last + 2u * AUTOSHOW_STOP_US), AUTOSHOW_NONE);
+    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, last + 2u * AUTOSHOW_STOP_MIN_US),
+                      AUTOSHOW_NONE);
     /* And it can start again on the next spin. */
-    g_now += AUTOSHOW_STOP_US * 2u;
+    g_now += AUTOSHOW_STOP_MIN_US * 2u;
     TEST_CHECK(pulses_until_start(&a, 50000u, 40) > 0);
 }
 
@@ -122,7 +126,7 @@ static void test_host_takeover_and_reenable(void)
     /* A host taking over while showing stops reacting (no STOP either: the host
      * already chose what to show). */
     autoshow_host_takeover(&a);
-    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, g_now + 10u * AUTOSHOW_STOP_US),
+    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, g_now + 10u * AUTOSHOW_STOP_MIN_US),
                       AUTOSHOW_NONE);
 
     Autoshow off;
@@ -148,6 +152,31 @@ static void test_clock_wrap(void)
     TEST_CHECK_EQ_INT(pulses_until_start(&a, 45000u, 40), (int)AUTOSHOW_LOCK_REVS + 2);
 }
 
+static void test_slow_rotor(void)
+{
+    /* 60 RPM: starts on time (about AUTOSHOW_LOCK_MS of steady turns, with a
+     * few at least), long before twelve turns. */
+    reset();
+    Autoshow a;
+    autoshow_init(&a, true);
+    int n = pulses_until_start(&a, 1000000u, 40);
+    TEST_CHECK(n > 0 && n < (int)AUTOSHOW_LOCK_REVS);
+    TEST_CHECK(n >= (int)AUTOSHOW_LOCK_MIN_REVS + 2);
+    /* The stop window follows the period: 3 s of silence, not 0.5 s. */
+    uint32_t last = g_now;
+    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, last + 2500000u), AUTOSHOW_NONE);
+    /* One missed pulse (a 2 s gap) does not stop the show... */
+    TEST_CHECK_EQ_INT(pulse(&a, 2000000u), AUTOSHOW_NONE);
+    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, g_now + 2500000u), AUTOSHOW_NONE);
+    TEST_CHECK_EQ_INT(pulse(&a, 1000000u), AUTOSHOW_NONE);
+    /* ...but 3 periods of silence do. */
+    TEST_CHECK_EQ_INT(autoshow_update(&a, &g_rot, g_now + 3000001u), AUTOSHOW_STOP);
+    /* At 2000 RPM the turn count wins (12 turns in 0.36 s). */
+    reset();
+    autoshow_init(&a, true);
+    TEST_CHECK_EQ_INT(pulses_until_start(&a, 30000u, 40), (int)AUTOSHOW_LOCK_REVS + 2);
+}
+
 int main(void)
 {
     test_starts_after_a_steady_spin();
@@ -158,5 +187,6 @@ int main(void)
     test_host_takeover_and_reenable();
     test_ignores_the_simulated_index();
     test_clock_wrap();
+    test_slow_rotor();
     return test_finish("autoshow");
 }

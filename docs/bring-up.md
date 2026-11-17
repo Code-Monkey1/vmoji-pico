@@ -50,12 +50,11 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 The cable carries the data, so the rotor can't spin at speed during these steps. You make the
 index pulses by hand instead, and watch the *Flags* and *Rotor speed* readouts in the dashboard.
 
-Hand pulses are slow and irregular, which the production firmware treats as noise: it ignores
-periods past `ROT_EST_SYNC_LOSS_US` and single outliers (see
+Hand pulses are irregular, which the production firmware treats as noise: it ignores a turn
+more than a quarter off the previous ones unless three in a row agree (see
 [`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). For this section build with
 `ROTATION_HAND_SPIN` set to 1 (in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), or
-`-DROTATION_HAND_SPIN=1`), and set
-it back to 0 before spinning the rotor for real.
+`-DROTATION_HAND_SPIN=1`), and set it back to 0 before spinning the rotor for real.
 Send the commands first, then open the dashboard: two programs reading one port take bytes from
 each other, and the mode stays set when `send` exits.
 
@@ -67,16 +66,16 @@ each other, and the mode stays set when `send` exits.
    display, whose image means nothing at this speed. No flash at all points to the wiring or
    the beam's alignment. Contact bounce shorter than `IR_REFRACTORY_US` is ignored.
 4. Read the rotor speed, knowing how the firmware treats slow pulses:
-   - gaps longer than `ROT_EST_SYNC_LOSS_US` drop sync, so `SYNC OK` flickers instead of
-     staying on, and the display blanks between pulses;
-   - gaps longer than `ROT_EST_MAX_PERIOD_US` don't count towards the speed, so it stays at its
-     starting value, `ROTATION_SIM_RPM`. The readout flashes that number between "no sync"
-     warnings, and the plot draws it. **It is not a measurement.**
+   - a pause of more than `ROT_EST_LOSS_PERIODS` periods (at least `ROT_EST_LOSS_MIN_US`)
+     drops sync, so an uneven rhythm makes `SYNC OK` flicker and the display blank between
+     pulses;
+   - gaps longer than `ROT_EST_MAX_PERIOD_US` (one second: 60 RPM) don't count towards the
+     speed, so it stays at its starting value, `ROTATION_SIM_RPM`. The readout flashes that
+     number between "no sync" warnings, and the plot draws it. **It is not a measurement.**
 
-   The limits are in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), and
-   apply with `ROTATION_HAND_SPIN` at 1. For a real rpm, the pencil has to beat the second
-   limit in a steady rhythm.
-5. Stop the pulses: within `ROT_EST_SYNC_LOSS_US` the display blanks and `SYNC OK` goes out.
+   The limits are in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h). For a real rpm, keep
+   a steady rhythm faster than one pulse a second.
+5. Stop the pulses: within a few periods the display blanks and `SYNC OK` goes out.
 6. The dashboard's *Flags* readout must not show `FIFO OVF` during normal operation.
 
 **At full speed (not tried yet).** You no longer need the cable: the board boots in `static`

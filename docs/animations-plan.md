@@ -18,8 +18,8 @@ first session with the hardware. Delete it once those checks are done.
 - The new scan schedule on a real rotor: steps placed from the index edge's timestamp
   (`scan_timing.h`). Check the dots of `calib` are evenly spaced and the image does not
   wander from turn to turn.
-- Auto-show thresholds (`AUTOSHOW_LOCK_REVS`, `AUTOSHOW_STEADY_SIXTEENTHS`,
-  `AUTOSHOW_STOP_US` in `MAGIC_FLAGS.h`) against the real spin-up and IR signal.
+- Auto-show thresholds (the `AUTOSHOW_*` values in `MAGIC_FLAGS.h`) against the real spin-up
+  and IR signal, at full speed and near the 60 RPM floor (`ROT_EST_MAX_PERIOD_US`).
 - Brightness and current with filled animations, after the LED resistor rework.
 - The single-sided LED model in the preview (`view_exponent` in `preview.py`) against what
   the eye sees; tune it if the preview misleads.

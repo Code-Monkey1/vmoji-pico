@@ -7,6 +7,8 @@ static void forget_spin(Autoshow *a)
     a->have_edge = false;
     a->last_period_us = 0;
     a->steady = 0;
+    a->steady_us = 0;
+    a->good_period_us = 0;
 }
 
 void autoshow_init(Autoshow *a, bool enabled)
@@ -28,6 +30,15 @@ static bool steady(uint32_t period_us, uint32_t previous_us)
     return previous_us != 0 && diff * 16u <= previous_us * AUTOSHOW_STEADY_SIXTEENTHS;
 }
 
+/* Silence that means the rotor stopped: a few periods, at least the minimum. */
+static uint32_t stop_after_us(const Autoshow *a)
+{
+    /* The last plausible period, not the last sample: one missed pulse must
+     * not shrink the window to the minimum and stop a slow show. */
+    uint64_t t = (uint64_t)a->good_period_us * AUTOSHOW_STOP_PERIODS;
+    return t < AUTOSHOW_STOP_MIN_US ? AUTOSHOW_STOP_MIN_US : (uint32_t)t;
+}
+
 static void note_edge(Autoshow *a, const RotationSnapshot *rot)
 {
     bool consecutive = rot->rev_count - a->last_rev == 1u;
@@ -38,13 +49,21 @@ static void note_edge(Autoshow *a, const RotationSnapshot *rot)
             if (a->steady < 0xFFu) {
                 a->steady++;
             }
+            if (a->steady_us < 0x80000000u) {
+                a->steady_us += period;
+            }
         } else {
             a->steady = 0;
+            a->steady_us = 0;
         }
         a->last_period_us = plausible(period) ? period : 0;
+        if (plausible(period)) {
+            a->good_period_us = period;
+        }
     } else {
         /* First edge, or edges were missed: start counting afresh. */
         a->steady = 0;
+        a->steady_us = 0;
         a->last_period_us = 0;
     }
     a->last_edge_us = rot->edge_us;
@@ -69,8 +88,12 @@ AutoshowAction autoshow_update(Autoshow *a, const RotationSnapshot *rot, uint32_
 
     if (a->state == AUTOSHOW_WAITING) {
         /* `steady` counts periods that matched the one before, so LOCK_REVS
-         * steady periods need LOCK_REVS + 2 edges. */
-        if (a->steady >= AUTOSHOW_LOCK_REVS) {
+         * steady periods need LOCK_REVS + 2 edges. A slow rotor gets there on
+         * time instead: AUTOSHOW_LOCK_MS of steady turns, a few at least. */
+        bool by_count = a->steady >= AUTOSHOW_LOCK_REVS;
+        bool by_time = a->steady >= AUTOSHOW_LOCK_MIN_REVS &&
+                       a->steady_us >= AUTOSHOW_LOCK_MS * 1000u;
+        if (by_count || by_time) {
             a->state = AUTOSHOW_SHOWING;
             return AUTOSHOW_START;
         }
@@ -78,7 +101,7 @@ AutoshowAction autoshow_update(Autoshow *a, const RotationSnapshot *rot, uint32_
     }
 
     /* SHOWING */
-    if (a->have_edge && (uint32_t)(now_us - a->last_edge_us) > AUTOSHOW_STOP_US) {
+    if (a->have_edge && (uint32_t)(now_us - a->last_edge_us) > stop_after_us(a)) {
         a->state = AUTOSHOW_WAITING;
         forget_spin(a);
         return AUTOSHOW_STOP;

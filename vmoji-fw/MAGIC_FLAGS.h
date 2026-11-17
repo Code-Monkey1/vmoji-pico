@@ -115,13 +115,20 @@
 #ifndef ROT_EST_MIN_PERIOD_US
 #define ROT_EST_MIN_PERIOD_US 5000u
 #endif
-/** Longest period accepted in bring-up (120 RPM). In production the limit is
- * ROT_EST_SYNC_LOSS_US (240 RPM): anything slower has already lost sync. */
+/** Longest period accepted: the slowest the display works at (1 s = 60 RPM).
+ * It still works there, as a sweeping half-built image (about one full redraw
+ * per second); it looks like a volume from about 1500 RPM. */
 #ifndef ROT_EST_MAX_PERIOD_US
-#define ROT_EST_MAX_PERIOD_US 500000u
+#define ROT_EST_MAX_PERIOD_US 1000000u
 #endif
-#ifndef ROT_EST_SYNC_LOSS_US
-#define ROT_EST_SYNC_LOSS_US 250000u
+/** Sync is lost (the display blanks) after this many periods without a pulse,
+ * so a stopping rotor blanks fast at speed and a slow one is still tolerated. */
+#ifndef ROT_EST_LOSS_PERIODS
+#define ROT_EST_LOSS_PERIODS 3u
+#endif
+/** ...but never sooner than this, so a glitchy sensor at high RPM doesn't blink. */
+#ifndef ROT_EST_LOSS_MIN_US
+#define ROT_EST_LOSS_MIN_US 50000u
 #endif
 /** Production: consecutive outliers that replace the estimate. */
 #ifndef ROT_EST_OUTLIERS_TO_ADOPT
@@ -137,18 +144,32 @@
 // 5. Auto-show and the playlist (anim/autoshow.h, anim/anim_player.h)
 // ---------------------------------------------------------------------------
 
-/** Steady revolutions before the show starts: about half a second at 1400 RPM. */
+/** The show starts after this many steady revolutions (about half a second at
+ * 1400 RPM)... */
 #ifndef AUTOSHOW_LOCK_REVS
 #define AUTOSHOW_LOCK_REVS 12u
+#endif
+/** ...or after AUTOSHOW_LOCK_MS of steady spinning with at least
+ * AUTOSHOW_LOCK_MIN_REVS steady revolutions, whichever comes first: at 60 RPM,
+ * twelve turns would take twelve seconds. */
+#ifndef AUTOSHOW_LOCK_MS
+#define AUTOSHOW_LOCK_MS 2000u
+#endif
+#ifndef AUTOSHOW_LOCK_MIN_REVS
+#define AUTOSHOW_LOCK_MIN_REVS 3u
 #endif
 /** How far a revolution may differ from the previous one and count as steady, in
  * 1/16ths of the period (2/16 = 12.5 %). A rotor spinning up changes faster. */
 #ifndef AUTOSHOW_STEADY_SIXTEENTHS
 #define AUTOSHOW_STEADY_SIXTEENTHS 2u
 #endif
-/** No index pulse for this long while showing: the rotor stopped. */
-#ifndef AUTOSHOW_STOP_US
-#define AUTOSHOW_STOP_US 500000u
+/** The rotor stopped: no index pulse for AUTOSHOW_STOP_PERIODS periods while
+ * showing, and at least AUTOSHOW_STOP_MIN_US. Then back to static mode. */
+#ifndef AUTOSHOW_STOP_PERIODS
+#define AUTOSHOW_STOP_PERIODS 3u
+#endif
+#ifndef AUTOSHOW_STOP_MIN_US
+#define AUTOSHOW_STOP_MIN_US 500000u
 #endif
 
 /**

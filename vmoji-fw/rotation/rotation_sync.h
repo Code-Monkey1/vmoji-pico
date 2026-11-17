@@ -41,7 +41,8 @@ void rotation_sync_service(void);
 bool rotation_sync_take_rev(RotationSnapshot *out);
 
 /**
- * True once when IR lock is lost (no edge for ROT_EST_SYNC_LOSS_US).
+ * True once when IR lock is lost (no edge for rotation_estimator_loss_timeout_us:
+ * a few periods).
  * Cleared when read. Never fires in sim mode.
  */
 bool rotation_sync_take_sync_lost(void);

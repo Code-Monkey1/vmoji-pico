@@ -2,6 +2,11 @@
 //
 // rotation_sync.c wraps this with IR edges / sim ticks and a wall clock.
 //
+// Both builds accept turns from ROT_EST_MIN_PERIOD_US to ROT_EST_MAX_PERIOD_US
+// (12000 down to 60 RPM) and declare sync lost after ROT_EST_LOSS_PERIODS
+// periods without a pulse (rotation_estimator_loss_timeout_us), so the loss
+// delay follows the speed instead of a fixed time.
+//
 // Two behaviours, chosen at build time by ROTATION_HAND_SPIN (MAGIC_FLAGS.h):
 //
 // * Production (0, the default): built for a motor. A sample more than a
@@ -13,8 +18,8 @@
 //   loss the last edge is forgotten, so the dropout gap is never taken for a
 //   period, and the next real period replaces the estimate.
 // * Bring-up (1): for a rotor turned by hand or a pencil through the beam
-//   (docs/bring-up.md). Gaps up to ROT_EST_MAX_PERIOD_US count, even across a
-//   sync loss, and everything is averaged 3/4 old, 1/4 new.
+//   (docs/bring-up.md). Every sample counts, even the gap across a sync loss
+//   (by hand, that gap is a period), and is averaged 3/4 old, 1/4 new.
 
 #ifndef VMOJI_ROTATION_ESTIMATOR_H
 #define VMOJI_ROTATION_ESTIMATOR_H
@@ -60,6 +65,13 @@ void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us);
  * sync_ok. Returns true if sync was just lost.
  */
 bool rotation_estimator_check_loss(RotationEstimator *e, uint64_t now_us);
+
+/**
+ * How long without an edge counts as a sync loss: ROT_EST_LOSS_PERIODS periods,
+ * at least ROT_EST_LOSS_MIN_US; before the first measured period, the slowest
+ * accepted turn (ROT_EST_MAX_PERIOD_US).
+ */
+uint32_t rotation_estimator_loss_timeout_us(const RotationEstimator *e);
 
 uint16_t rotation_estimator_rpm(const RotationEstimator *e);
 

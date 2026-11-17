@@ -2,9 +2,10 @@
 //
 // A spinning rotor has no data link, so the board must start the show on its
 // own. While waiting, it watches the index pulses; after AUTOSHOW_LOCK_REVS
-// consecutive revolutions with a steady, plausible period it asks for pov mode
-// and the playlist. When the pulses stop for AUTOSHOW_STOP_US it asks to go
-// back to static mode, and waits again.
+// consecutive revolutions with a steady, plausible period (or AUTOSHOW_LOCK_MS
+// of them, for a slow rotor) it asks for pov mode and the playlist. When the
+// pulses stop for a few periods (AUTOSHOW_STOP_PERIODS, at least
+// AUTOSHOW_STOP_MIN_US) it asks to go back to static mode, and waits again.
 //
 // Any display command from a host turns auto-show off (the host is in
 // control), until `A auto` turns it back on. It never reacts to sim mode's
@@ -23,8 +24,7 @@
 extern "C" {
 #endif
 
-/* AUTOSHOW_LOCK_REVS, AUTOSHOW_STEADY_SIXTEENTHS and AUTOSHOW_STOP_US live in
- * MAGIC_FLAGS.h. */
+/* The AUTOSHOW_* thresholds live in MAGIC_FLAGS.h. */
 
 typedef enum {
     AUTOSHOW_OFF = 0, /* a host is in control */
@@ -45,6 +45,8 @@ typedef struct {
     uint32_t last_period_us;
     bool have_edge;
     uint8_t steady;
+    uint32_t steady_us;      /* time spanned by the steady periods */
+    uint32_t good_period_us; /* last plausible period: sets the stop window */
 } Autoshow;
 
 void autoshow_init(Autoshow *a, bool enabled);

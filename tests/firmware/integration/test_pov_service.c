@@ -67,7 +67,7 @@ int main(void)
     pov_service_service(&svc);
     pov_service_release_scan(&svc, st.last_gen);
 
-    fake_time_advance(ROT_EST_SYNC_LOSS_US + 1ull);
+    fake_time_advance(rotation_estimator_loss_timeout_us(&st.est) + 1ull);
     int blanks_before = st.blank_count;
     int stops_before = st.stop_count;
     pov_service_service(&svc);
@@ -84,7 +84,7 @@ int main(void)
 
     /* Telemetry reports the live rotation state, not the one kept from the last pulse. */
     TEST_CHECK(pov_service_rotation(&svc).sync_ok);
-    fake_time_advance(ROT_EST_SYNC_LOSS_US + 1ull);
+    fake_time_advance(rotation_estimator_loss_timeout_us(&st.est) + 1ull);
     pov_service_service(&svc);
     TEST_CHECK(!pov_service_rotation(&svc).sync_ok);
 
