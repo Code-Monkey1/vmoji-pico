@@ -183,7 +183,8 @@ def cmd_mesh(args: argparse.Namespace) -> int:
     for i in range(n):
         tris = seq.frames[i % len(seq.frames)]
         spin = 2 * np.pi * args.turns * i / n
-        f = sampler.frame(mesh.mesh_field(tris, spin), threshold=args.threshold)
+        f = sampler.frame(mesh.mesh_field(tris, spin, exact=args.exact),
+                          threshold=args.threshold)
         frames.append(shell(f) if args.shell else f)
         print(f"\rframe {i + 1}/{n}", end="", file=sys.stderr)
     print(file=sys.stderr)
@@ -253,6 +254,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--turns", type=float, default=0.0,
                    help="turn the model this many times about the axis over the animation")
     p.add_argument("--shell", action="store_true", help="keep only the skin of the solid")
+    p.add_argument("--exact", action="store_true",
+                   help="winding-number inside test: robust to broken meshes, very slow")
     p.add_argument("--fit", choices=("auto", "yes", "no"), default="auto",
                    help="scale the model into the display (auto: unless a Blender export "
                         "was framed with a VoxelVolume empty)")

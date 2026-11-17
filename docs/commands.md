@@ -32,10 +32,10 @@ The dashboard's control panel sends the common commands and logs every reply.
 | `M static\|pov\|sim` | Set the mode ([Architecture](architecture.md#modes)) | `OK mode pov` |
 | `V <id>` | Pick a built-in volume for pov/sim (0 cube, 1 asymmetric L, 2 index bar); stops any animation | `OK volume 1 …` |
 | `A <n>` or `A <name>` | Loop one embedded animation in pov/sim ([Animations](animations.md)) | `OK anim 2 heart` |
-| `A all` | Play every animation in turn, each its own number of loops | `OK anim all (14)` |
+| `A all` | Play every animation in turn, each its own number of loops | `OK anim all (15)` |
 | `A off` | Stop the animation: the built-in volume shows again | `OK anim off` |
 | `A auto` | Hand the display back to auto-show (plays when the rotor spins up) | `OK anim auto: …` |
-| `A` or `A ?` | List the animations, one `ANIM <n> <name>` line each | `OK 14 anims, playing …` |
+| `A` or `A ?` | List the animations, one `ANIM <n> <name>` line each | `OK 15 anims, playing …` |
 | `?` | Report the current configuration (`anim` is −1 when none plays) | `CFG mode=… vol=… dwell=… paused=… rpm=… period=… anim=…` |
 | `I` | Report firmware version and board id | `ID vmoji <version> sha=<git> board=<chip id>` |
 

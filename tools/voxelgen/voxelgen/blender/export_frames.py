@@ -25,15 +25,22 @@ export is then stored in that space and voxelgen does not refit it.
 Output (.npz): ``tris`` (n, 3, 3) float32, all frames concatenated;
 ``offsets`` (frames + 1) delimiting each frame; ``fps``; ``fitted`` (1 if
 already in display space).
+
+Standard library only (plus bpy and mathutils): distribution builds of
+Blender, like Ubuntu's, run on a system Python without numpy. The .npz is
+written by hand (a zip of .npy files), which numpy.load reads as usual.
 """
 
 from __future__ import annotations
 
 import argparse
+import struct
 import sys
+import zipfile
+from array import array
 
 import bpy  # type: ignore[import-not-found]
-import numpy as np
+from mathutils import Matrix, Vector  # type: ignore[import-not-found]
 
 MESH_LIKE = {"MESH", "CURVE", "SURFACE", "META", "FONT"}
 
@@ -72,25 +79,49 @@ def pick_objects(args: argparse.Namespace, scene) -> list:
     return objs
 
 
-def triangles(obj, depsgraph, to_volume: np.ndarray | None) -> np.ndarray:
+def triangles(obj, depsgraph, to_volume: Matrix | None) -> array:
+    """World-space (or volume-space) triangle corners, flat: 9 floats per triangle."""
     ev = obj.evaluated_get(depsgraph)
     mesh = ev.to_mesh()
     try:
         mesh.calc_loop_triangles()
         nv, nt = len(mesh.vertices), len(mesh.loop_triangles)
+        out = array("f")
         if nt == 0:
-            return np.zeros((0, 3, 3), dtype=np.float32)
-        co = np.empty(nv * 3, dtype=np.float64)
+            return out
+        co = [0.0] * (nv * 3)
         mesh.vertices.foreach_get("co", co)
-        idx = np.empty(nt * 3, dtype=np.int64)
+        idx = [0] * (nt * 3)
         mesh.loop_triangles.foreach_get("vertices", idx)
-        world = np.array(ev.matrix_world, dtype=np.float64)
+        world = ev.matrix_world.copy()
         if to_volume is not None:
             world = to_volume @ world
-        pts = co.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]
-        return pts[idx.reshape(-1, 3)].astype(np.float32)
+        pts = [world @ Vector(co[3 * i:3 * i + 3]) for i in range(nv)]
+        for i in idx:
+            out.extend(pts[i])
+        return out
     finally:
         ev.to_mesh_clear()
+
+
+def npy(data: bytes, dtype: str, shape: tuple[int, ...]) -> bytes:
+    """One array in the .npy format (version 1.0)."""
+    header = f"{{'descr': '{dtype}', 'fortran_order': False, 'shape': {shape!r}, }}"
+    pad = 16 - (10 + len(header) + 1) % 16
+    header = header + " " * pad + "\n"
+    return b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header)) + header.encode() + data
+
+
+def save_npz(path: str, tris: array, offsets: list[int], fps: float, fitted: bool) -> None:
+    if sys.byteorder != "little":
+        tris.byteswap()
+    n = len(tris) // 9
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("tris.npy", npy(tris.tobytes(), "<f4", (n, 3, 3)))
+        zf.writestr("offsets.npy", npy(struct.pack(f"<{len(offsets)}q", *offsets), "<i8",
+                                       (len(offsets),)))
+        zf.writestr("fps.npy", npy(struct.pack("<d", fps), "<f8", ()))
+        zf.writestr("fitted.npy", npy(struct.pack("<q", int(fitted)), "<i8", ()))
 
 
 def main() -> None:
@@ -103,24 +134,24 @@ def main() -> None:
     objs = pick_objects(args, scene)
     volume = bpy.data.objects.get(args.volume)
 
-    chunks, offsets = [], [0]
-    for frame in range(start, end + 1, max(1, args.step)):
+    tris, offsets = array("f"), [0]
+    frames = range(start, end + 1, max(1, args.step))
+    for frame in frames:
         scene.frame_set(frame)
         depsgraph = bpy.context.evaluated_depsgraph_get()
-        to_volume = (np.array(volume.matrix_world.inverted(), dtype=np.float64)
-                     if volume is not None else None)
-        tris = [triangles(o, depsgraph, to_volume) for o in objs]
-        frame_tris = np.concatenate(tris) if tris else np.zeros((0, 3, 3), np.float32)
-        if len(frame_tris) == 0:
+        to_volume = volume.matrix_world.inverted() if volume is not None else None
+        before = len(tris)
+        for obj in objs:
+            tris.extend(triangles(obj, depsgraph, to_volume))
+        count = (len(tris) - before) // 9
+        if count == 0:
             raise SystemExit(f"frame {frame}: the chosen objects have no triangles")
-        chunks.append(frame_tris)
-        offsets.append(offsets[-1] + len(frame_tris))
-        print(f"frame {frame}: {len(frame_tris)} triangles", flush=True)
+        offsets.append(offsets[-1] + count)
+        print(f"frame {frame}: {count} triangles", flush=True)
 
     fps = scene.render.fps / scene.render.fps_base / max(1, args.step)
-    np.savez_compressed(args.out, tris=np.concatenate(chunks), offsets=np.array(offsets),
-                        fps=np.array(fps), fitted=np.array(1 if volume is not None else 0))
-    print(f"wrote {args.out}: {len(chunks)} frames from {len(objs)} object(s), "
+    save_npz(args.out, tris, offsets, fps, volume is not None)
+    print(f"wrote {args.out}: {len(frames)} frames from {len(objs)} object(s), "
           f"{'in VoxelVolume space' if volume is not None else 'to be fitted by voxelgen'}")
 
 

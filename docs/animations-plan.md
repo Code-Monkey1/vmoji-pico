@@ -27,4 +27,5 @@ first session with the hardware. Delete it once those checks are done.
 ## Leftovers
 
 - `vmoji-fw/pio_scan.pio` is no longer built; delete it (`git rm`) when you agree.
-- Blender export: tested only with the demo scene (`voxelgen/blender/demo_scene.py`).
+- Blender export: tested only with the demo scene (`voxelgen/blender/demo_scene.py`) on
+  Blender 4.0.2, whose Python has no numpy (so the exporter uses the standard library only).

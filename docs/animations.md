@@ -118,9 +118,10 @@ The font is 5×7 (`font.py`): A–Z, 0–9, some punctuation and a heart. The 8�
 .venv/bin/python -m voxelgen mesh teapot.obj --name teapot --frames 48 --turns 1 --frame-ms 60
 ```
 
-The model is scaled to fit the display, then each frame is voxelised by testing every sample
-point against the mesh (`mesh.py`, the generalised winding number, which tolerates small
-holes). `--turns` spins a still model; `--shell` keeps only its skin; `--threshold` trades
+The model is scaled to fit the display, then each frame is voxelised on a fine grid by ray
+parity along the three axes with a majority vote (`mesh.py`), which takes milliseconds per
+frame and survives a missing face. `--exact` uses the generalised winding number instead:
+more forgiving of badly broken meshes, but minutes per frame on a few thousand triangles. `--turns` spins a still model; `--shell` keeps only its skin; `--threshold` trades
 fat for thin.
 
 ### Blender

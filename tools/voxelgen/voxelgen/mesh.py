@@ -1,10 +1,12 @@
 """Triangle meshes as scenes: load OBJ, STL or a Blender export, fit them into
 the display, and test which sample points are inside.
 
-Inside-ness uses the generalised winding number (Jacobson et al., 2013): the
-solid angle the mesh subtends at a point, divided by 4 pi. It is 1 inside a
-closed mesh and 0 outside, and it degrades gracefully on meshes with small
-holes or doubled faces, which exported models often have. Pure numpy, so no
+Inside-ness: by default each frame is voxelised on a fine grid by ray parity
+along the three axes, with a majority vote (``voxelize``), which takes
+milliseconds. The exact alternative is the generalised winding number
+(Jacobson et al., 2013): the solid angle the mesh subtends at a point, divided
+by 4 pi, 1 inside a closed mesh and 0 outside, graceful on meshes with holes
+or doubled faces, but slow (``--exact``). Pure numpy either way, so no
 trimesh, rtree or embree.
 
 A Blender export (voxelgen/blender/export_frames.py) is an .npz file with all
@@ -51,8 +53,12 @@ class MeshSequence:
         return MeshSequence([(f + offset) * scale for f in self.frames], self.fps, True)
 
 
-def winding_number(points: np.ndarray, tris: np.ndarray, chunk: int = 1024) -> np.ndarray:
+def winding_number(points: np.ndarray, tris: np.ndarray, chunk: int | None = None
+                   ) -> np.ndarray:
     """Generalised winding number of every point; shape points.shape[:-1]."""
+    if chunk is None:
+        # Bound the (points x triangles x 3 x 3) temporaries to tens of MB.
+        chunk = max(8, 400_000 // max(len(tris), 1))
     pts = points.reshape(-1, 3)
     out = np.empty(len(pts))
     for s in range(0, len(pts), chunk):
@@ -69,14 +75,98 @@ def winding_number(points: np.ndarray, tris: np.ndarray, chunk: int = 1024) -> n
     return out.reshape(points.shape[:-1])
 
 
-def mesh_field(tris: np.ndarray, spin_rad: float = 0.0) -> Field:
-    """A field that is True inside the mesh, optionally turned about z."""
+def _parity_along_z(tris: np.ndarray, res: int, lo: float, h: float) -> np.ndarray:
+    """Inside-ness on a res^3 grid by casting rays up +z through every column.
+
+    Every (triangle, column) pair whose column passes inside the triangle's
+    footprint is a crossing; a cell is inside when an odd number of crossings
+    lie below it. Vectorised over all pairs at once.
+    """
+    xy = tris[:, :, :2]
+    mn = np.ceil((xy.min(axis=1) - lo) / h - 0.5).astype(int)
+    mx = np.floor((xy.max(axis=1) - lo) / h - 0.5).astype(int)
+    mn = np.clip(mn, 0, res)
+    mx = np.clip(mx, -1, res - 1)
+    w = np.maximum(mx[:, 0] - mn[:, 0] + 1, 0)
+    hgt = np.maximum(mx[:, 1] - mn[:, 1] + 1, 0)
+    counts = w * hgt
+    toggles = np.zeros((res, res, res + 1), dtype=np.int32)
+    total = int(counts.sum())
+    if total == 0:
+        return np.zeros((res, res, res), dtype=bool)
+    tri = np.repeat(np.arange(len(tris)), counts)
+    k = np.arange(total) - np.repeat(np.cumsum(counts) - counts, counts)
+    i = mn[tri, 0] + k % w[tri]
+    j = mn[tri, 1] + k // w[tri]
+    # Nudged off the cell centres by an irrational fraction of a cell, so a ray
+    # never passes exactly through an edge shared by two triangles (that would
+    # count one crossing twice and flip the whole column).
+    px = lo + (i + 0.5 + 1e-4 * np.sqrt(2.0)) * h
+    py = lo + (j + 0.5 + 1e-4 * np.sqrt(3.0)) * h
+    a, b, c = tris[tri, 0], tris[tri, 1], tris[tri, 2]
+
+    def edge(p, q):  # 2D cross product: which side of p->q the column is on
+        return (q[:, 0] - p[:, 0]) * (py - p[:, 1]) - (q[:, 1] - p[:, 1]) * (px - p[:, 0])
+
+    e0, e1, e2 = edge(b, c), edge(c, a), edge(a, b)
+    area = e0 + e1 + e2
+    inside = (((e0 >= 0) & (e1 >= 0) & (e2 >= 0)) | ((e0 <= 0) & (e1 <= 0) & (e2 <= 0)))
+    inside &= area != 0
+    if not inside.any():
+        return np.zeros((res, res, res), dtype=bool)
+    sel = np.flatnonzero(inside)
+    z = (e0[sel] * a[sel, 2] + e1[sel] * b[sel, 2] + e2[sel] * c[sel, 2]) / area[sel]
+    cell = np.clip(np.ceil((z - lo) / h - 0.5).astype(int), 0, res)
+    np.add.at(toggles, (i[sel], j[sel], cell), 1)
+    return (np.cumsum(toggles, axis=2)[:, :, :res] % 2) == 1
+
+
+def voxelize(tris: np.ndarray, res: int = 96, extent: float = 1.0) -> np.ndarray:
+    """Bool grid (res, res, res) over [-extent, extent]^3, indexed [x, y, z].
+
+    Ray parity along each of the three axes, then a majority vote: a single
+    axis gets stray columns wrong where a ray grazes an edge or the mesh has a
+    small hole, but rarely two axes at the same cell. Much faster than the
+    winding number (milliseconds per frame instead of seconds) at 96^3, where a
+    cell is a twelfth of the LED pitch.
+    """
+    lo, h = -extent, 2.0 * extent / res
+    t = np.asarray(tris, dtype=float)
+    vz = _parity_along_z(t, res, lo, h)
+    vx = _parity_along_z(t[:, :, [1, 2, 0]], res, lo, h).transpose(2, 0, 1)
+    vy = _parity_along_z(t[:, :, [2, 0, 1]], res, lo, h).transpose(1, 2, 0)
+    return (vz.astype(np.int8) + vx + vy) >= 2
+
+
+def mesh_field(tris: np.ndarray, spin_rad: float = 0.0, exact: bool = False,
+               res: int = 96) -> Field:
+    """A field that is True inside the mesh, optionally turned about z.
+
+    The default voxelises the mesh on a fine grid (``voxelize``); ``exact``
+    uses the generalised winding number at every sample point instead: more
+    robust to broken meshes, but minutes per frame on a few thousand triangles.
+    """
     turn = rot_z(spin_rad)
+    if not exact:
+        grid = voxelize(tris, res)
+        h = 2.0 / res
+
+        def field(p: np.ndarray, _t: float) -> np.ndarray:
+            q = rotate(p, turn) if spin_rad else p
+            idx = np.floor((q + 1.0) / h).astype(int)
+            ok = np.all((idx >= 0) & (idx < res), axis=-1)
+            out = np.zeros(q.shape[:-1], dtype=bool)
+            ii = idx[ok]
+            out[ok] = grid[ii[:, 0], ii[:, 1], ii[:, 2]]
+            return out
+
+        return field
+
     # Cull: only test points inside the mesh's bounding sphere.
     centre = tris.reshape(-1, 3).mean(axis=0)
     radius = np.max(np.linalg.norm(tris.reshape(-1, 3) - centre, axis=1))
 
-    def field(p: np.ndarray, _t: float) -> np.ndarray:
+    def exact_field(p: np.ndarray, _t: float) -> np.ndarray:
         q = rotate(p, turn) if spin_rad else p
         out = np.zeros(q.shape[:-1], dtype=bool)
         near = np.linalg.norm(q - centre, axis=-1) <= radius
@@ -85,7 +175,7 @@ def mesh_field(tris: np.ndarray, spin_rad: float = 0.0) -> Field:
             out[near] = np.abs(winding_number(q[near], tris)) > 0.5
         return out
 
-    return field
+    return exact_field
 
 
 # -- loaders --------------------------------------------------------------------------

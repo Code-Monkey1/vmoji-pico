@@ -136,3 +136,24 @@ def test_cli_text(tmp_path):
     assert cli.main(["text", "HI", "--name", "hi", "--out", str(out), "--slices", "48"]) == 0
     anim = vma.read(out)
     assert anim.name == "hi" and len(anim.frames) == 12
+
+
+def test_voxelize_matches_the_exact_test(cube_tris):
+    """The fast grid agrees with the winding number on a tilted cube."""
+    from voxelgen.sdf import rot_x, rot_z
+
+    tris = cube_tris * 0.5 @ (rot_z(0.4) @ rot_x(0.3)).T
+    rng = np.random.default_rng(3)
+    pts = rng.uniform(-1, 1, size=(2000, 3))
+    exact = np.abs(mesh.winding_number(pts, tris)) > 0.5
+    fast = mesh.mesh_field(tris)(pts, 0.0)
+    assert exact.sum() > 100
+    # Only points within a grid cell of the surface may disagree.
+    assert np.mean(fast != exact) < 0.02
+
+
+def test_voxelize_tolerates_a_missing_face(cube_tris):
+    open_box = cube_tris[2:] * 0.5  # one face (two triangles) removed
+    grid = mesh.voxelize(open_box, 48)
+    centre = grid[20:28, 20:28, 20:28]
+    assert centre.mean() > 0.9  # two of three axes still see it as inside
