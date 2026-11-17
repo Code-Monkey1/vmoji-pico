@@ -16,19 +16,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "MAGIC_FLAGS.h"
 #include "rotation_sync.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** Steady revolutions before the show starts: about half a second at 1400 RPM. */
-#define AUTOSHOW_LOCK_REVS 12u
-/** How far a revolution may differ from the previous one and count as steady, in
- * 1/16ths of the period (2/16 = 12.5 %). A rotor spinning up changes faster. */
-#define AUTOSHOW_STEADY_SIXTEENTHS 2u
-/** No index pulse for this long while showing: the rotor stopped. */
-#define AUTOSHOW_STOP_US 500000u
+/* AUTOSHOW_LOCK_REVS, AUTOSHOW_STEADY_SIXTEENTHS and AUTOSHOW_STOP_US live in
+ * MAGIC_FLAGS.h. */
 
 typedef enum {
     AUTOSHOW_OFF = 0, /* a host is in control */

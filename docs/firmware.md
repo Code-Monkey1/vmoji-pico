@@ -58,6 +58,16 @@ ctest --test-dir build-host-tests -N                     # list the test names
 ctest --test-dir build-host-tests -R pov_service         # only tests matching a regex
 ```
 
+## Tuning: MAGIC_FLAGS.h
+
+Everything you tune or calibrate lives in one file,
+[`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h): the bring-up versus production switch
+(`ROTATION_HAND_SPIN`), auto-show at boot, the geometry (`ANGULAR_SLICES`,
+`GEOMETRY_SPIN_CCW`, the column weights), LED timing, rotation-tracking limits, auto-show
+thresholds and the playlist slot. Each entry says what it does; any of them can also be set
+from the build with `-DNAME=value`. The animation generator reads the geometry from there
+too, so after changing it, regenerate the animations ([Animations](animations.md)).
+
 ## Code map
 
 Sources live in one folder per area under [`vmoji-fw/`](../vmoji-fw); every folder is on the

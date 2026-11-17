@@ -11,18 +11,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "MAGIC_FLAGS.h"
 #include "animation.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/**
- * In the playlist, each animation plays about this long: the whole number of
- * its loops closest to it (at least one, and at least the clip's own `loops`).
- * A 4 s candle plays 4 times (16 s); the 21.6 s alphabet plays once.
- */
-#define ANIM_PLAYLIST_SLOT_MS 15000u
+/* ANIM_PLAYLIST_SLOT_MS, each animation's time in the playlist, lives in
+ * MAGIC_FLAGS.h. */
 
 typedef enum {
     ANIM_PLAY_STOPPED = 0, /* no animation: the built-in volume shows */

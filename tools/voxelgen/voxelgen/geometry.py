@@ -12,7 +12,7 @@ Two details matter for a sharp image:
   point in space is lit twice per revolution. Sampling by position makes the
   two passes agree without special cases.
 * Inside one slice the firmware lights the columns one after the other, outer
-  columns for longer (`kColWeight` in vmoji-fw/pov/volume_codec.c). Each column is
+  columns for longer (`VMOJI_COL_WEIGHTS` in vmoji-fw/MAGIC_FLAGS.h). Each column is
   therefore sampled at the angle the rotor has when *that column* is lit, not
   at the slice centre.
 
@@ -158,28 +158,28 @@ class DisplayGeometry:
 
     @classmethod
     def from_firmware(cls, firmware_dir: Path | str = FIRMWARE_DIR) -> DisplayGeometry:
-        """Read the geometry the firmware was written for."""
+        """Read the geometry the firmware was built for: MAGIC_FLAGS.h holds the
+        tunables, board/led-matrix.h the matrix size."""
         fw = Path(firmware_dir)
-        geometry_h = (fw / "pov" / "geometry.h").read_text()
+        flags = (fw / "MAGIC_FLAGS.h").read_text()
         matrix_h = (fw / "board" / "led-matrix.h").read_text()
-        codec_c = (fw / "pov" / "volume_codec.c").read_text()
 
-        weights = re.search(r"kColWeight\[[^\]]*\]\s*=\s*\{([^}]*)\}", codec_c)
+        weights = re.search(r"^\s*#\s*define\s+VMOJI_COL_WEIGHTS\s+([\d,\s]+?)\s*$", flags,
+                            re.MULTILINE)
         if weights is None:
-            raise ValueError("kColWeight not found in volume_codec.c")
+            raise ValueError("VMOJI_COL_WEIGHTS not found in MAGIC_FLAGS.h")
         return cls(
-            slices=_define(geometry_h, "ANGULAR_SLICES"),
+            slices=_define(flags, "ANGULAR_SLICES"),
             cols=_define(matrix_h, "NB_COL"),
             rows=_define(matrix_h, "NB_ROW"),
             col_weights=tuple(int(v) for v in weights.group(1).split(",") if v.strip()),
-            # Counter-clockwise if an older geometry.h lacks the define.
-            spin_ccw=bool(_define(geometry_h, "GEOMETRY_SPIN_CCW", default=1)),
+            spin_ccw=bool(_define(flags, "GEOMETRY_SPIN_CCW")),
         )
 
 
 def default_geometry() -> DisplayGeometry:
     """The firmware's geometry when the tool runs from the repository."""
-    if (FIRMWARE_DIR / "pov" / "geometry.h").is_file():
+    if (FIRMWARE_DIR / "MAGIC_FLAGS.h").is_file():
         return DisplayGeometry.from_firmware()
     return DisplayGeometry()
 

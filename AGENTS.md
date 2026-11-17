@@ -52,6 +52,10 @@ before changing an area. Start with [`docs/architecture.md`](docs/architecture.m
 
 ## Conventions
 
+- Values that get tuned or calibrated (geometry, timing, thresholds, the bring-up switch)
+  belong in `vmoji-fw/MAGIC_FLAGS.h`, not in the module that uses them: it is the one file the
+  owner edits when tuning.
+
 - Never delete or strip comments unless explicitly asked. They record design intent, timing
   contracts and past pitfalls. Move them with the code and update them in place when behavior
   changes.

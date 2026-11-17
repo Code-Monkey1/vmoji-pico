@@ -4,8 +4,9 @@
 
 #include <string.h>
 
-/* Relative on-time per column index 0..7 (must sum to CODEC_WEIGHT_SUM). */
-static const uint8_t kColWeight[NB_COL] = {7, 5, 3, 1, 1, 3, 5, 7};
+/* Relative on-time per column index 0..7 (must sum to CODEC_WEIGHT_SUM). Tuned
+ * in MAGIC_FLAGS.h (VMOJI_COL_WEIGHTS). */
+static const uint8_t kColWeight[NB_COL] = {VMOJI_COL_WEIGHTS};
 
 static uint32_t col_bit[NB_COL];
 static uint32_t row_bit[NB_ROW];

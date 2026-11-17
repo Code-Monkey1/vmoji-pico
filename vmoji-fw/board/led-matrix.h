@@ -2,15 +2,8 @@
 #define LED_DELAY_MS 1000
 #endif
 
-/** Microseconds after blank before asserting row/column drive (anti-ghosting). */
-#ifndef MATRIX_BLANK_SETTLE_US
-#define MATRIX_BLANK_SETTLE_US 5
-#endif
-
-/** Lit time per row during one full matrix_refresh() scan. */
-#ifndef MATRIX_ROW_DWELL_US
-#define MATRIX_ROW_DWELL_US 400
-#endif
+/* MATRIX_BLANK_SETTLE_US and MATRIX_ROW_DWELL_US live in MAGIC_FLAGS.h. */
+#include "MAGIC_FLAGS.h"
 
 // This prototype uses a 8x8 LED matrix (that spins)
 #ifndef NB_COL

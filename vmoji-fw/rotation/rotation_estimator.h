@@ -2,7 +2,7 @@
 //
 // rotation_sync.c wraps this with IR edges / sim ticks and a wall clock.
 //
-// Two behaviours, chosen at build time by ROTATION_HAND_SPIN:
+// Two behaviours, chosen at build time by ROTATION_HAND_SPIN (MAGIC_FLAGS.h):
 //
 // * Production (0, the default): built for a motor. A sample more than a
 //   quarter away from the estimate is a glitch (a missed or doubled IR pulse:
@@ -22,28 +22,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "MAGIC_FLAGS.h"
 #include "rotation_sync.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** 1 only for bring-up by hand (see above); never for a spinning display. */
-#ifndef ROTATION_HAND_SPIN
-#define ROTATION_HAND_SPIN 0
-#endif
-
-/* Bring-up averaging: 3/4 old, 1/4 new. */
-#define ROT_EST_EMA_NUM 3u
-#define ROT_EST_EMA_DEN 4u
-/** Shortest period accepted: 12000 RPM. Contact bounce is shorter. */
-#define ROT_EST_MIN_PERIOD_US 5000u
-/** Longest period accepted in bring-up (120 RPM). In production the limit is
- * ROT_EST_SYNC_LOSS_US (240 RPM): anything slower has already lost sync. */
-#define ROT_EST_MAX_PERIOD_US 500000u
-#define ROT_EST_SYNC_LOSS_US 250000u
-/** Production: consecutive outliers that replace the estimate. */
-#define ROT_EST_OUTLIERS_TO_ADOPT 3u
+/* ROTATION_HAND_SPIN and the ROT_EST_* limits live in MAGIC_FLAGS.h. */
 
 typedef struct {
     uint64_t last_edge_us;

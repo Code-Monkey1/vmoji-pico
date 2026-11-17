@@ -39,7 +39,7 @@ On the display:
 
 - **Spin the rotor.** After a dozen steady revolutions the board switches to pov mode and
   plays the playlist: each animation for about `ANIM_PLAYLIST_SLOT_MS` (15 s, in whole loops,
-  `anim_player.h`), then the next. The test patterns (`calib`, `rings`) are marked *manual*
+  `MAGIC_FLAGS.h`), then the next. The test patterns (`calib`, `rings`) are marked *manual*
   and only play on request. When the rotor stops it goes
   back to static mode. This is *auto-show* (`autoshow.h`); it does not need a host.
 - **Or drive it** with the `A` command ([Commands](commands.md)): `A ?` lists, `A 2` or
@@ -62,7 +62,7 @@ What `calib` should look like, standing in front of the tall bar:
 | You see | It means |
 |---------|----------|
 | A tall bar, a spoke on the **top** row running from it to the axis, a short bar at the bottom a quarter turn to your **right**, and dots every 30° on the two bottom rows | All correct |
-| The short bar on your **left** | The spin direction is the other way: set `GEOMETRY_SPIN_CCW` to 0 in `geometry.h`, rebuild |
+| The short bar on your **left** | The spin direction is the other way: set `GEOMETRY_SPIN_CCW` to 0 in `MAGIC_FLAGS.h`, rebuild and regenerate |
 | The spoke at the bottom | Rows are upside down: `geometry_row_to_z()` in `geometry.h` |
 | The dots unevenly spaced, or a gap or overlap near the tall bar | Scan timing drifts within a turn: report it, with the RPM (`?`) |
 | Everything doubled, two images a few degrees apart | The two halves of the matrix disagree: the axis is not between the centre columns (`axis_offset` in voxelgen's `DisplayGeometry`) |
@@ -86,8 +86,8 @@ angles (48). A few properties of the hardware decide what reads well:
   - Points on the line of sight through the axis are lit while the matrix is edge on to
     you, so the middle of a shape looks dimmer than its sides.
   - There is no view from above.
-- **Brightness is per area, by design.** Outer columns are lit longer (`kColWeight` in
-  `volume_codec.c`), which makes a full ring equally bright at every radius. It assumes
+- **Brightness is per area, by design.** Outer columns are lit longer (`VMOJI_COL_WEIGHTS` in
+  `MAGIC_FLAGS.h`), which makes a full ring equally bright at every radius. It assumes
   content of constant thickness in space: that is why a card is as thick at the axis as at
   the rim, and lights the inner columns over several slices.
 - **Thin things vanish.** One LED pitch is 0.25 scene units. Lines read at a radius of 0.12 to
@@ -190,7 +190,7 @@ its `Spec` (a test pattern) is embedded but left out of the auto playlist. A fra
 `ANGULAR_SLICES` × 8 bytes (384), so a second at 20 frames per second is about 8 KB. The
 whole playlist must stay under `MAX_TOTAL_BYTES` in `lint.py` (the Pico has 2 MB of flash);
 `check` enforces it, and the firmware loads at most `POV_MAX_CLIPS` animations
-(`pov_runtime.c`).
+(`MAGIC_FLAGS.h`).
 
 Frame time is in milliseconds, not revolutions, so speed does not depend on the RPM. Frames
 shorter than a turn are skipped, which is harmless.

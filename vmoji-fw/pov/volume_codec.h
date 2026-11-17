@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "MAGIC_FLAGS.h"
 #include "geometry.h"
 #include "volume.h"
 
@@ -18,11 +19,13 @@
 extern "C" {
 #endif
 
-/**
- * Mitxela-style relative weights per column (outer brighter / longer).
- * Integer duplicates: 7,5,3,1,1,3,5,7 → 32 steps per slice, 768 per rev.
- */
-#define CODEC_WEIGHT_SUM 32
+/* One mux step per unit of column weight (VMOJI_COL_WEIGHTS in MAGIC_FLAGS.h),
+ * so CODEC_WEIGHT_SUM steps per slice. Derived, so it can't disagree with the
+ * weights; a list of other than 8 weights fails to compile here. */
+#define CODEC_SUM8_(a, b, c, d, e, f, g, h) ((a) + (b) + (c) + (d) + (e) + (f) + (g) + (h))
+#define CODEC_SUM8(...) CODEC_SUM8_(__VA_ARGS__)
+#define CODEC_WEIGHT_SUM CODEC_SUM8(VMOJI_COL_WEIGHTS)
+_Static_assert(NB_COL == 8, "VMOJI_COL_WEIGHTS lists 8 columns");
 #define CODEC_STEPS_PER_REV (ANGULAR_SLICES * CODEC_WEIGHT_SUM)
 
 typedef struct {

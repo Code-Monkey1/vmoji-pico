@@ -19,7 +19,7 @@ first session with the hardware. Delete it once those checks are done.
   (`scan_timing.h`). Check the dots of `calib` are evenly spaced and the image does not
   wander from turn to turn.
 - Auto-show thresholds (`AUTOSHOW_LOCK_REVS`, `AUTOSHOW_STEADY_SIXTEENTHS`,
-  `AUTOSHOW_STOP_US` in `autoshow.h`) against the real spin-up and IR signal.
+  `AUTOSHOW_STOP_US` in `MAGIC_FLAGS.h`) against the real spin-up and IR signal.
 - Brightness and current with filled animations, after the LED resistor rework.
 - The single-sided LED model in the preview (`view_exponent` in `preview.py`) against what
   the eye sees; tune it if the preview misleads.

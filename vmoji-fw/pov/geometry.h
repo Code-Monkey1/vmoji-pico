@@ -14,36 +14,14 @@
 
 #include <stdint.h>
 
+#include "MAGIC_FLAGS.h"
 #include "led-matrix.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/**
- * Angular slices per revolution (software division of the IR index).
- *
- * 48: the LED dot is about 13 degrees wide at the outer radius, so slices finer
- * than about 7.5 degrees buy little, and 48 divides by 2, 3, 4, 6, 8 and 12.
- * Animations (.vma files) are generated for this exact count: change it, and
- * regenerate them (tools/voxelgen, docs/animations.md); the build refuses a
- * mismatch.
- */
-#ifndef ANGULAR_SLICES
-#define ANGULAR_SLICES 48
-#endif
-
-/**
- * 1 if the rotor turns counter-clockwise seen from above, 0 if clockwise.
- *
- * Animations store slices in scene order (counter-clockwise from the index);
- * a clockwise rotor meets them in reverse, so the decoder reverses them
- * (animation_decode_frame). Read by tools/voxelgen too, which mirrors the
- * column timing inside a slice to match. Check it with the "calib" animation.
- */
-#ifndef GEOMETRY_SPIN_CCW
-#define GEOMETRY_SPIN_CCW 1
-#endif
+/* ANGULAR_SLICES and GEOMETRY_SPIN_CCW live in MAGIC_FLAGS.h. */
 
 /**
  * Column index 0..7 → signed radius about the axis.

@@ -32,7 +32,7 @@ class Animation:
     #: How long each frame shows, milliseconds. Independent of the RPM.
     frame_ms: int = 50
     #: Fewest loops per playlist turn; the firmware plays each animation for about
-    #: ANIM_PLAYLIST_SLOT_MS (anim_player.h) in whole loops, and at least this many.
+    #: ANIM_PLAYLIST_SLOT_MS (MAGIC_FLAGS.h) in whole loops, and at least this many.
     loops: int = 1
     #: Free text for the CLI listing; not stored in the file.
     title: str = field(default="", compare=False)

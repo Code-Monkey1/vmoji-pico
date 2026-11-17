@@ -6,12 +6,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "MAGIC_FLAGS.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** Nominal sim rate used when no IR sensor is attached. */
-#define ROTATION_SIM_RPM 1000u
+/* ROTATION_SIM_RPM, the nominal sim rate, lives in MAGIC_FLAGS.h. */
 #define ROTATION_SIM_PERIOD_US (60000000u / ROTATION_SIM_RPM)
 
 typedef struct {

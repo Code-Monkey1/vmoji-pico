@@ -10,10 +10,7 @@
 extern "C" {
 #endif
 
-/** Default: ignore edges within 500 µs of the last accepted edge. */
-#ifndef IR_REFRACTORY_US
-#define IR_REFRACTORY_US 500u
-#endif
+#include "MAGIC_FLAGS.h" /* IR_REFRACTORY_US */
 
 /**
  * True if now_us should be accepted as a new index edge.

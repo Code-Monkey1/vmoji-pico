@@ -41,7 +41,7 @@ The matrix stands upright on the rotor. Its columns sit on either side of the sp
 cylinder.
 
 Each turn is divided into angular *slices* (`ANGULAR_SLICES` in
-[`geometry.h`](../vmoji-fw/pov/geometry.h)). For every slice the firmware lights the voxels that
+[`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h)). For every slice the firmware lights the voxels that
 belong at that angle. At around 1000 RPM a turn takes 60 ms, too fast for the eye, which
 blends the slices into one solid image.
 

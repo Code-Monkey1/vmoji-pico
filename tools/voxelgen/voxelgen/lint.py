@@ -26,7 +26,7 @@ MIN_FRAME_MS = 20
 MAX_ISOLATED = 0.25
 #: The firmware embeds every playlist file in flash; keep well under its 2 MB.
 MAX_TOTAL_BYTES = 768 * 1024
-#: Most animations the firmware loads (POV_MAX_CLIPS in vmoji-fw/scan/pov_runtime.c).
+#: Most animations the firmware loads (POV_MAX_CLIPS in vmoji-fw/MAGIC_FLAGS.h).
 MAX_CLIPS = 32
 #: Names the `A` command reads as keywords, so a clip with one can't be chosen by name.
 RESERVED_NAMES = {"all", "auto", "off", "?"}

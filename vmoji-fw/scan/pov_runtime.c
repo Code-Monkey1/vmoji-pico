@@ -1,5 +1,6 @@
 #include "pov_runtime.h"
 
+#include "MAGIC_FLAGS.h"
 #include "animation.h"
 #include "animation_blobs.h"
 #include "autoshow.h"
@@ -17,11 +18,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/** Most animations the firmware loads from the playlist; extra ones are skipped. */
-#define POV_MAX_CLIPS 32
-
-/** 1: play the animations on their own when the rotor spins up (autoshow.h). */
-#define AUTOSHOW_AT_BOOT 1
+/* POV_MAX_CLIPS and AUTOSHOW_AT_BOOT live in MAGIC_FLAGS.h. */
 
 static PovService g_svc;
 static AnimClip g_clips[POV_MAX_CLIPS];

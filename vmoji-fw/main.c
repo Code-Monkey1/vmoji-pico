@@ -10,6 +10,7 @@
 
 #include <stdio.h>
 
+#include "MAGIC_FLAGS.h"
 #include "boot_demo.h"
 #include "commands.h"
 #include "hardware/watchdog.h"
@@ -31,9 +32,9 @@
 /** Bytes taken from USB per pass, so a flood cannot monopolise the loop. */
 #define STDIO_DRAIN_LIMIT 128
 
-/* What the matrix plays from power-up until the host sends a display command
- * (see commands.h). BOOT_DEMO_NONE boots dark. */
-static const BootDemoId kBootDemo = BOOT_DEMO_PIXEL_WALK;
+/* What the matrix plays from power-up until the host sends a display command:
+ * VMOJI_BOOT_DEMO in MAGIC_FLAGS.h. */
+static const BootDemoId kBootDemo = VMOJI_BOOT_DEMO;
 
 static const BootDemoDisplay kBootDemoDisplay = {
     .draw_pixel = matrix_draw_pixel,

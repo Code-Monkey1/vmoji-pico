@@ -35,8 +35,7 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 
 1. `send "M sim"`, then `send "V 1"` (the asymmetric L).
 2. `send "?"`: expect `mode=sim`, with `rpm` and `period` at the fixed simulated rate
-   (`ROTATION_SIM_RPM`, `ROTATION_SIM_PERIOD_US` in
-   [`vmoji-fw/rotation/rotation_sync.h`](../vmoji-fw/rotation/rotation_sync.h)).
+   (`ROTATION_SIM_RPM` in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h)).
 3. On a stationary board the slices blur together, but the lit rows should be the bottom
    ones (the L's foot) plus the top one (a marker voxel). Upside down means the row/height
    flip, `geometry_row_to_z()` in [`vmoji-fw/pov/geometry.h`](../vmoji-fw/pov/geometry.h), is wrong for this
@@ -54,7 +53,8 @@ index pulses by hand instead, and watch the *Flags* and *Rotor speed* readouts i
 Hand pulses are slow and irregular, which the production firmware treats as noise: it ignores
 periods past `ROT_EST_SYNC_LOSS_US` and single outliers (see
 [`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). For this section build with
-`ROTATION_HAND_SPIN` set to 1 (in `rotation_estimator.h`, or `-DROTATION_HAND_SPIN=1`), and set
+`ROTATION_HAND_SPIN` set to 1 (in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), or
+`-DROTATION_HAND_SPIN=1`), and set
 it back to 0 before spinning the rotor for real.
 Send the commands first, then open the dashboard: two programs reading one port take bytes from
 each other, and the mode stays set when `send` exits.
@@ -73,7 +73,7 @@ each other, and the mode stays set when `send` exits.
      starting value, `ROTATION_SIM_RPM`. The readout flashes that number between "no sync"
      warnings, and the plot draws it. **It is not a measurement.**
 
-   The limits are in [`vmoji-fw/rotation/rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h), and
+   The limits are in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), and
    apply with `ROTATION_HAND_SPIN` at 1. For a real rpm, the pencil has to beat the second
    limit in a steady rhythm.
 5. Stop the pulses: within `ROT_EST_SYNC_LOSS_US` the display blanks and `SYNC OK` goes out.
