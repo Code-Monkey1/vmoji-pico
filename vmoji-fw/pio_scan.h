@@ -5,7 +5,7 @@
 // computed from the index edge (scan_timing.h), so timing errors never
 // accumulate across a revolution. (The file keeps its name from when a PIO
 // state machine paced each step with a relative delay; that drifted, see
-// scan_timing.h. pio_scan.pio is no longer built.)
+// scan_timing.h, and the PIO program is gone.)
 
 #ifndef VMOJI_PIO_SCAN_H
 #define VMOJI_PIO_SCAN_H
