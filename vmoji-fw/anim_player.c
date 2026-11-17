@@ -7,6 +7,17 @@ static uint32_t clip_ms(const AnimClip *c)
     return (uint32_t)c->frame_count * c->frame_ms;
 }
 
+/* Loops of clip c in one playlist turn: the whole number closest to slot_ms. */
+static uint32_t playlist_loops(const AnimPlayer *p, const AnimClip *c)
+{
+    uint32_t len = clip_ms(c);
+    uint32_t loops = len ? (p->slot_ms + len / 2u) / len : 1u;
+    if (loops < c->loops) {
+        loops = c->loops;
+    }
+    return loops ? loops : 1u;
+}
+
 void anim_player_init(AnimPlayer *p, const AnimClip *clips, uint8_t count)
 {
     p->clips = clips;
@@ -15,6 +26,7 @@ void anim_player_init(AnimPlayer *p, const AnimClip *clips, uint8_t count)
     p->clip = 0;
     p->frame = 0;
     p->start_ms = 0;
+    p->slot_ms = ANIM_PLAYLIST_SLOT_MS;
     p->fresh = false;
 }
 
@@ -31,13 +43,34 @@ bool anim_player_play(AnimPlayer *p, int index, uint32_t now_ms)
     return true;
 }
 
+static bool in_playlist(const AnimPlayer *p, uint8_t index)
+{
+    return (p->clips[index].flags & ANIM_FLAG_MANUAL) == 0;
+}
+
+/* The next clip after `from` that the playlist plays (wrapping), or `from`. */
+static uint8_t next_in_playlist(const AnimPlayer *p, uint8_t from)
+{
+    for (uint8_t k = 1; k <= p->count; k++) {
+        uint8_t i = (uint8_t)((from + k) % p->count);
+        if (in_playlist(p, i)) {
+            return i;
+        }
+    }
+    return from;
+}
+
 bool anim_player_play_all(AnimPlayer *p, uint32_t now_ms)
 {
     if (p->count == 0) {
         return false;
     }
+    uint8_t first = next_in_playlist(p, (uint8_t)(p->count - 1u));
+    if (!in_playlist(p, first)) {
+        return false; /* every clip is manual-only */
+    }
     p->mode = ANIM_PLAY_ALL;
-    p->clip = 0;
+    p->clip = first;
     p->frame = 0;
     p->start_ms = now_ms;
     p->fresh = true;
@@ -80,7 +113,7 @@ bool anim_player_update(AnimPlayer *p, uint32_t now_ms)
          * of spinning through many turns. */
         for (unsigned guard = 0; guard <= p->count; guard++) {
             /* 64-bit: frames x ms x loops can exceed 32 bits in a legal header. */
-            uint64_t span64 = (uint64_t)clip_ms(c) * c->loops;
+            uint64_t span64 = (uint64_t)clip_ms(c) * playlist_loops(p, c);
             if (elapsed < span64) {
                 break;
             }
@@ -92,7 +125,7 @@ bool anim_player_update(AnimPlayer *p, uint32_t now_ms)
             }
             elapsed -= span;
             p->start_ms += span;
-            p->clip = (uint8_t)((p->clip + 1u) % p->count);
+            p->clip = next_in_playlist(p, p->clip);
             c = &p->clips[p->clip];
         }
     }

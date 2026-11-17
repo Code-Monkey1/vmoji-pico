@@ -50,6 +50,12 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 
 The cable carries the data, so the rotor can't spin at speed during these steps. You make the
 index pulses by hand instead, and watch the *Flags* and *Rotor speed* readouts in the dashboard.
+
+Hand pulses are slow and irregular, which the production firmware treats as noise: it ignores
+periods past `ROT_EST_SYNC_LOSS_US` and single outliers (see
+[`rotation_estimator.h`](../vmoji-fw/rotation_estimator.h)). For this section build with
+`ROTATION_HAND_SPIN` set to 1 (in `rotation_estimator.h`, or `-DROTATION_HAND_SPIN=1`), and set
+it back to 0 before spinning the rotor for real.
 Send the commands first, then open the dashboard: two programs reading one port take bytes from
 each other, and the mode stays set when `send` exits.
 
@@ -67,18 +73,19 @@ each other, and the mode stays set when `send` exits.
      starting value, `ROTATION_SIM_RPM`. The readout flashes that number between "no sync"
      warnings, and the plot draws it. **It is not a measurement.**
 
-   The limits are in [`vmoji-fw/rotation_estimator.h`](../vmoji-fw/rotation_estimator.h). For a real
-   rpm, the pencil has to beat the second limit in a steady rhythm.
+   The limits are in [`vmoji-fw/rotation_estimator.h`](../vmoji-fw/rotation_estimator.h), and
+   apply with `ROTATION_HAND_SPIN` at 1. For a real rpm, the pencil has to beat the second
+   limit in a steady rhythm.
 5. Stop the pulses: within `ROT_EST_SYNC_LOSS_US` the display blanks and `SYNC OK` goes out.
 6. The dashboard's *Flags* readout must not show `FIFO OVF` during normal operation.
 
-**At full speed (not tried yet).** The check is that the L looks locked in space, not smeared,
-and upright: foot at the bottom, marker at the top, noting which side it appears on and which
-way its foot points as the angle grows (the angular direction and the +radius side have not been
-verified on a spinning rotor yet). The board boots in `static` and doesn't save its mode, so it
-has to stay powered from `M pov` until it's spinning: send `M pov` and `V 1` with the RX coil
-already powering it, unplug the cable, then spin up. Any power loss on the way returns it to
-`static`.
+**At full speed (not tried yet).** You no longer need the cable: the board boots in `static`
+and auto-show switches to pov mode and the animation playlist once the rotor spins steadily
+([Animations](animations.md)). For the first spin, show the calibration still instead: with the
+RX coil already powering the board, send `M pov` and `A calib`, unplug the cable, then spin up
+(any power loss returns the board to auto-show). Check it against the table in
+[Animations: first time on the real display](animations.md#first-time-on-the-real-display):
+the angular direction and the +radius side have not been verified on a spinning rotor yet.
 
 ## 4. Regression checks
 

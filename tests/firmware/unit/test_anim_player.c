@@ -55,6 +55,7 @@ static void test_all_advances_by_loops(void)
 {
     AnimPlayer p;
     anim_player_init(&p, g_clips, 3);
+    p.slot_ms = 0; /* the clips' own loop counts only */
     TEST_CHECK(anim_player_play_all(&p, 0));
     TEST_CHECK_EQ_INT(anim_player_mode(&p), ANIM_PLAY_ALL);
     anim_player_update(&p, 0);
@@ -81,6 +82,7 @@ static void test_long_stall_restarts_clip(void)
 {
     AnimPlayer p;
     anim_player_init(&p, g_clips, 3);
+    p.slot_ms = 0;
     anim_player_play_all(&p, 0);
     anim_player_update(&p, 0);
     /* Much longer than the whole playlist (280 ms): no unbounded catch-up. */
@@ -112,6 +114,60 @@ static void test_stop(void)
     TEST_CHECK(!anim_player_update(&p, 10));
 }
 
+static void test_playlist_slot(void)
+{
+    /* 4 s clip -> 4 loops (16 s, closest to 15 s); 21.6 s clip -> once;
+     * 1 s still -> 15 times; a clip asking for more loops gets them. */
+    AnimClip clips[4] = {
+        {.frame_count = 80, .frame_ms = 50, .loops = 1},
+        {.frame_count = 216, .frame_ms = 100, .loops = 1},
+        {.frame_count = 1, .frame_ms = 1000, .loops = 1},
+        {.frame_count = 10, .frame_ms = 100, .loops = 20},
+    };
+    AnimPlayer p;
+    anim_player_init(&p, clips, 4);
+    TEST_CHECK_EQ_U32(p.slot_ms, ANIM_PLAYLIST_SLOT_MS);
+    anim_player_play_all(&p, 0);
+    anim_player_update(&p, 15999);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 0);
+    anim_player_update(&p, 16000);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 1);
+    anim_player_update(&p, 16000 + 21599);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 1);
+    anim_player_update(&p, 16000 + 21600);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 2);
+    anim_player_update(&p, 37600 + 14999);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 2);
+    anim_player_update(&p, 37600 + 15000);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 3);
+    anim_player_update(&p, 52600 + 19999); /* 20 loops x 1 s, over the slot */
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 3);
+    anim_player_update(&p, 52600 + 20000);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 0);
+}
+
+static void test_playlist_skips_manual(void)
+{
+    AnimClip clips[3] = {
+        {.frame_count = 1, .frame_ms = 100, .loops = 1, .flags = ANIM_FLAG_MANUAL},
+        {.frame_count = 1, .frame_ms = 100, .loops = 1},
+        {.frame_count = 1, .frame_ms = 100, .loops = 1, .flags = ANIM_FLAG_MANUAL | 0x80},
+    };
+    AnimPlayer p;
+    anim_player_init(&p, clips, 3);
+    p.slot_ms = 0;
+    TEST_CHECK(anim_player_play_all(&p, 0));
+    anim_player_update(&p, 0);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 1);
+    anim_player_update(&p, 150);
+    TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 1); /* the only one: loops on it */
+    TEST_CHECK(anim_player_play(&p, 0, 0));            /* still playable on request */
+    clips[1].flags = ANIM_FLAG_MANUAL;
+    AnimPlayer none;
+    anim_player_init(&none, clips, 3);
+    TEST_CHECK(!anim_player_play_all(&none, 0));
+}
+
 int main(void)
 {
     setup();
@@ -119,6 +175,8 @@ int main(void)
     test_one_loops_forever();
     test_all_advances_by_loops();
     test_long_stall_restarts_clip();
+    test_playlist_slot();
+    test_playlist_skips_manual();
     test_clock_wrap();
     test_stop();
     return test_finish("anim_player");

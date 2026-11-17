@@ -84,6 +84,7 @@ AnimStatus animation_parse(const uint8_t *blob, size_t len, AnimClip *out)
     out->frame_count = count;
     out->frame_ms = frame_ms;
     out->loops = loops;
+    out->flags = blob[15];
     memcpy(out->name, name, n);
     out->name[n] = '\0';
     return ANIM_OK;

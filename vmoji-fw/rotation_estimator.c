@@ -17,6 +17,8 @@ void rotation_estimator_init(RotationEstimator *e, uint32_t default_period_us)
     e->sync_ok = false;
     e->sim = false;
     e->seeded = false;
+    e->hand_spin = ROTATION_HAND_SPIN != 0;
+    e->outliers = 0;
 }
 
 void rotation_estimator_reset(RotationEstimator *e, uint32_t default_period_us)
@@ -25,6 +27,7 @@ void rotation_estimator_reset(RotationEstimator *e, uint32_t default_period_us)
     e->period_us = default_period_us;
     e->sync_ok = false;
     e->seeded = false;
+    e->outliers = 0;
     /* rev_count preserved across reset so hosts can see activity */
 }
 
@@ -44,7 +47,8 @@ void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)
 {
     if (e->last_edge_us != 0) {
         uint32_t sample = (uint32_t)(now_us - e->last_edge_us);
-        if (sample >= ROT_EST_MIN_PERIOD_US && sample <= ROT_EST_MAX_PERIOD_US) {
+        uint32_t max_us = e->hand_spin ? ROT_EST_MAX_PERIOD_US : ROT_EST_SYNC_LOSS_US;
+        if (sample >= ROT_EST_MIN_PERIOD_US && sample <= max_us) {
             /* The first real sample replaces the default. Averaging it in left
              * the estimate (and so the image's angular scale) wrong for about
              * ten revolutions after every mode change: at 1400 RPM the first
@@ -52,9 +56,23 @@ void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)
             if (!e->seeded || e->period_us == 0) {
                 e->period_us = sample;
                 e->seeded = true;
-            } else {
+                e->outliers = 0;
+            } else if (e->hand_spin) {
                 e->period_us =
                     (e->period_us * ROT_EST_EMA_NUM + sample) / ROT_EST_EMA_DEN;
+            } else {
+                uint32_t diff = sample > e->period_us ? sample - e->period_us
+                                                      : e->period_us - sample;
+                if (diff > e->period_us / 4u) {
+                    /* A glitch, unless it keeps happening. */
+                    if (++e->outliers >= ROT_EST_OUTLIERS_TO_ADOPT) {
+                        e->period_us = sample;
+                        e->outliers = 0;
+                    }
+                } else {
+                    e->outliers = 0;
+                    e->period_us = (e->period_us + sample) / 2u;
+                }
             }
         }
     }
@@ -71,11 +89,14 @@ bool rotation_estimator_check_loss(RotationEstimator *e, uint64_t now_us)
     if (e->last_edge_us != 0 &&
         (now_us - e->last_edge_us) > ROT_EST_SYNC_LOSS_US) {
         e->sync_ok = false;
-        /* Deliberately not re-seeded here. The first edge after a loss gives
-         * the gap since the last pulse, which is a real period when the rotor
-         * is turned by hand (docs/bring-up.md) but a dropout after an IR
-         * glitch at speed; one sample can't tell them apart, so it is averaged
-         * in (EMA) rather than trusted. Mode changes re-seed (reset). */
+        /* Production: the first edge after a loss only re-arms (the gap is a
+         * dropout, not a period) and the next period replaces the estimate.
+         * Bring-up keeps the edge: by hand, that gap is the period. */
+        if (!e->hand_spin) {
+            e->last_edge_us = 0;
+            e->seeded = false;
+            e->outliers = 0;
+        }
         return true;
     }
     return false;

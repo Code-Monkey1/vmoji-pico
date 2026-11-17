@@ -31,10 +31,13 @@ class Animation:
     frames: np.ndarray
     #: How long each frame shows, milliseconds. Independent of the RPM.
     frame_ms: int = 50
-    #: How many times the firmware plays it before moving to the next one.
+    #: Fewest loops per playlist turn; the firmware plays each animation for about
+    #: ANIM_PLAYLIST_SLOT_MS (anim_player.h) in whole loops, and at least this many.
     loops: int = 1
     #: Free text for the CLI listing; not stored in the file.
     title: str = field(default="", compare=False)
+    #: Only played on request (`A <name>`), not by the firmware's auto playlist.
+    manual: bool = False
 
     def __post_init__(self) -> None:
         self.frames = np.asarray(self.frames, dtype=bool)

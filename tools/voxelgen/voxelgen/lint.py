@@ -82,6 +82,7 @@ def lint(anim: Animation, geometry: DisplayGeometry) -> list[Finding]:
 def summary(anim: Animation) -> str:
     fill = fill_ratio(anim.frames)
     size = 36 + anim.frames[0].size // anim.rows * len(anim.frames)
-    return (f"{anim.name}: {len(anim.frames)} frames x {anim.frame_ms} ms "
+    return (f"{anim.name}{' (manual)' if anim.manual else ''}: "
+            f"{len(anim.frames)} frames x {anim.frame_ms} ms "
             f"({anim.duration_ms / 1000:.1f} s), {anim.slices} slices, "
             f"fill {fill.min():.0%}..{fill.max():.0%}, {size} bytes")

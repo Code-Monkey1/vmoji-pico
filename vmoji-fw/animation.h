@@ -18,8 +18,9 @@
 //   9      1    encoding (0 = raw)
 //   10     2    frame count
 //   12     2    frame duration, ms
-//   14     1    loops per playlist turn
-//   15     1    flags (0)
+//   14     1    loops: at least this many per playlist turn (ANIM_PLAYLIST_SLOT_MS)
+//   15     1    flags: bit 0 = manual only (left out of the auto playlist);
+//                other bits reserved, written as 0 and ignored when read
 //   16     16   name, ASCII, NUL terminated
 //   32     4    CRC-32 (zlib) of bytes 0..31 followed by the frame data
 //
@@ -43,6 +44,8 @@ extern "C" {
 #define ANIM_HEADER_MIN 36u
 #define ANIM_NAME_MAX 15u
 #define ANIM_FRAME_BYTES ((size_t)ANGULAR_SLICES * NB_COL)
+/** Flag: only played on request (`A <n>`), never by the playlist (a test pattern). */
+#define ANIM_FLAG_MANUAL 0x01u
 
 typedef enum {
     ANIM_OK = 0,
@@ -64,6 +67,7 @@ typedef struct {
     uint16_t frame_count;
     uint16_t frame_ms;
     uint8_t loops;
+    uint8_t flags;
     char name[ANIM_NAME_MAX + 1];
 } AnimClip;
 

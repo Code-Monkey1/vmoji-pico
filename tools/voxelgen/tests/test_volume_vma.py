@@ -51,6 +51,9 @@ def test_vma_roundtrip_and_layout():
     assert blob[16:32] == b"demo".ljust(16, b"\0")
     crc = zlib.crc32(blob[36:], zlib.crc32(blob[:32])) & 0xFFFFFFFF
     assert struct.unpack_from("<I", blob, 32)[0] == crc
+    assert blob[15] == 0
+    assert vma.to_bytes(Animation("demo", random_frames(), manual=True))[15] == vma.FLAG_MANUAL
+    assert vma.from_bytes(vma.to_bytes(Animation("m", random_frames(), manual=True))).manual
     back = vma.from_bytes(blob)
     assert back.name == "demo" and back.frame_ms == 40 and back.loops == 2
     assert np.array_equal(back.frames, anim.frames)

@@ -64,6 +64,11 @@ static void test_parse_ok(void)
     TEST_CHECK_EQ_INT(clip.loops, 2);
     TEST_CHECK(strcmp(clip.name, "demo") == 0);
     TEST_CHECK(clip.frames == g_blob + ANIM_HEADER_MIN);
+    TEST_CHECK_EQ_INT(clip.flags, 0);
+    g_blob[15] = ANIM_FLAG_MANUAL;
+    seal(g_blob, len);
+    TEST_CHECK_EQ_INT(animation_parse(g_blob, len, &clip), ANIM_OK);
+    TEST_CHECK_EQ_INT(clip.flags, ANIM_FLAG_MANUAL);
 }
 
 static void expect(AnimStatus want, size_t len)

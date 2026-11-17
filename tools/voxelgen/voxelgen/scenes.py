@@ -120,10 +120,13 @@ class Spec:
     #: render(geometry, i) -> bool (slices, cols, rows)
     render: Callable[[DisplayGeometry, int], np.ndarray]
     loops: int = 1
+    #: A test pattern: left out of the firmware's auto playlist (`A` still plays it).
+    manual: bool = False
 
     def build(self, geometry: DisplayGeometry) -> Animation:
         frames = np.stack([self.render(geometry, i) for i in range(self.frames)])
-        return Animation(self.name, frames, self.frame_ms, self.loops, title=self.title)
+        return Animation(self.name, frames, self.frame_ms, self.loops, title=self.title,
+                         manual=self.manual)
 
 
 def from_field(make_field: Callable[[float], Field], quality: Quality = NORMAL,

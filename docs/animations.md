@@ -38,7 +38,9 @@ Build and flash the firmware as usual ([Firmware](firmware.md)). The files liste
 On the display:
 
 - **Spin the rotor.** After a dozen steady revolutions the board switches to pov mode and
-  plays the playlist, each animation its own number of loops. When the rotor stops it goes
+  plays the playlist: each animation for about `ANIM_PLAYLIST_SLOT_MS` (15 s, in whole loops,
+  `anim_player.h`), then the next. The test patterns (`calib`, `rings`) are marked *manual*
+  and only play on request. When the rotor stops it goes
   back to static mode. This is *auto-show* (`autoshow.h`); it does not need a host.
 - **Or drive it** with the `A` command ([Commands](commands.md)): `A ?` lists, `A 2` or
   `A heart` loops one, `A all` plays them all, `A off` stops, `A auto` hands the display back
@@ -183,7 +185,8 @@ fall out of the same rule.
 ## The playlist and the size budget
 
 [`playlist.txt`](../vmoji-fw/animations/playlist.txt) lists the files to embed, in order;
-`A <n>` counts from 0 in that order, and `calib` stays first. A frame is
+`A <n>` counts from 0 in that order, and `calib` stays first. A scene marked `manual=True` in
+its `Spec` (a test pattern) is embedded but left out of the auto playlist. A frame is
 `ANGULAR_SLICES` × 8 bytes (384), so a second at 20 frames per second is about 8 KB. The
 whole playlist must stay under `MAX_TOTAL_BYTES` in `lint.py` (the Pico has 2 MB of flash);
 `check` enforces it, and the firmware loads at most `POV_MAX_CLIPS` animations
@@ -212,7 +215,8 @@ One animation per file, little-endian. The header is documented field by field i
 [`animation.h`](../vmoji-fw/animation.h) (the firmware reader) and
 [`vma.py`](../tools/voxelgen/voxelgen/vma.py) (the writer); change both together. In short:
 magic `VMA1`, version, header size (frames start there, so the header can grow), slices,
-columns, rows, encoding, frame count, frame time in ms, loops, a 15-character name, and a
+columns, rows, encoding, frame count, frame time in ms, fewest loops per playlist turn, flags
+(bit 0: manual only), a 15-character name, and a
 CRC-32 of the header and frames. A frame is one byte per (slice, column), slice-major, bit z
 = height z (0 at the bottom); slices are in scene order.
 

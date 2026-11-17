@@ -80,7 +80,7 @@ def calib() -> Spec:
         return f
 
     return Spec("calib", "Orientation check: bar, spoke, quarter-turn mark, dots", 1, 1000,
-                from_field(field, threshold=0.4, frame_ms=1000))
+                from_field(field, threshold=0.4, frame_ms=1000), manual=True)
 
 
 @register
@@ -100,7 +100,7 @@ def rings() -> Spec:
 
     frame_ms = 50
     return Spec("rings", "Rings climbing at every radius", int(period * 1000 / frame_ms),
-                frame_ms, from_field(field, frame_ms=frame_ms, threshold=0.5))
+                frame_ms, from_field(field, frame_ms=frame_ms, threshold=0.5), manual=True)
 
 
 @register

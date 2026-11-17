@@ -56,7 +56,8 @@ def cmd_list(args: argparse.Namespace) -> int:
     for name, make in animations.REGISTRY.items():
         spec = make()
         secs = spec.frames * spec.frame_ms / 1000
-        print(f"{name:10s} {spec.frames:4d} frames {secs:5.1f} s  {spec.title}")
+        manual = " (manual)" if spec.manual else ""
+        print(f"{name:10s} {spec.frames:4d} frames {secs:5.1f} s  {spec.title}{manual}")
     return 0
 
 
