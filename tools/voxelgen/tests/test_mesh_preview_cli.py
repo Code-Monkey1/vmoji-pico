@@ -180,11 +180,20 @@ def test_cli_text_short_scroll_and_spin_loop(tmp_path):
     anim = animfile.read(out)
     # One copy of the glyph per frame, never two side by side.
     assert anim.frames[0].any()
-    assert np.array_equal(anim.frames[:, :24], anim.frames[:, 24:])
+    assert not np.array_equal(anim.frames[:, :24], anim.frames[:, 24:])
     assert len(anim.frames) == 9  # glyph (6 columns) padded to 9
     out = tmp_path / "s.h"
     assert cli.main(["text", "AB", "--name", "s", "--mode", "spin", "--out", str(out),
                      "--slices", "48"]) == 0
     frames = animfile.read(out).frames
     assert len(frames) == 2 * (600 // 90)
+    assert not np.array_equal(frames[:, :24], frames[:, 24:])
+
+
+def test_cli_text_can_print_a_two_sided_sign(tmp_path):
+    out = tmp_path / "sign.h"
+    assert cli.main(["text", "L", "--name", "sign", "--readable-both-sides",
+                     "--out", str(out), "--slices", "48"]) == 0
+    frames = animfile.read(out).frames
+    assert frames.any()
     assert np.array_equal(frames[:, :24], frames[:, 24:])

@@ -4,7 +4,7 @@ import numpy as np
 
 from voxelgen import font, preview, sdf
 from voxelgen.sample import DRAFT, NORMAL, Sampler
-from voxelgen.scenes import card, image_lookup, readable_card, wrap
+from voxelgen.scenes import card, card_frame, image_lookup, readable_card, wrap
 
 
 def test_everything_and_nothing(small):
@@ -55,6 +55,22 @@ def test_card_puts_picture_columns_on_led_columns(geom):
     assert f[47, 7].all() and f[24, 0].all()
     assert set(lit_slices) <= {0, 47, 24, 23}
     assert f.sum() <= 2 * 2 * 8
+
+
+def test_cutout_stays_in_place_as_seen_from_opposite_sides(geom):
+    glyph = font.glyph("L")
+    expected = np.zeros((8, 8), bool)
+    expected[1:, 1:6] = glyph
+    for ccw in (True, False):
+        g = geom.with_(spin_ccw=ccw)
+        theta = g.slice_angle(np.arange(g.slices) + 0.5)
+        for angle in (0, 37):
+            frame = card_frame(glyph, g, angle, top_row=1)
+            front = np.cos(theta - np.radians(angle)) > 0
+            # Integrate the lit windows, since opposite columns are scanned
+            # at slightly different times inside a slice.
+            assert np.array_equal(frame[front].any(axis=0).T[::-1], expected)
+            assert np.array_equal(frame[~front].any(axis=0).T[::-1], expected[:, ::-1])
 
 
 def test_readable_card_shows_one_left_hand_l_from_either_side(geom):

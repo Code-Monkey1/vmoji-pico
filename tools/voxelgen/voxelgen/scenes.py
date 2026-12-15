@@ -10,7 +10,8 @@ Two ways to show a flat picture (text, a sprite) on this display:
   columns across the diameter, 8 rows). It is crisp because each column of the
   picture is one column of LEDs, but only lit while the rotor passes the card's
   angle, so turn it (``angle`` over time) for people standing around. Use
-  ``readable_card`` to print the picture in reading order on both faces.
+  ``card_frame`` for a physical cutout, or ``readable_card`` to print the
+  picture in reading order on both faces.
 """
 
 from __future__ import annotations
@@ -114,6 +115,18 @@ def card(image: np.ndarray, geometry: DisplayGeometry, angle_deg: float = 0.0,
 @lru_cache(maxsize=4)
 def _card_sampler(geometry: DisplayGeometry) -> Sampler:
     return Sampler(geometry, FINE)
+
+
+def card_frame(image: np.ndarray, geometry: DisplayGeometry, angle_deg: float = 0.0,
+               top_row: int = 0) -> np.ndarray:
+    """Sample one cutout in space. At angle zero its front faces the index viewer.
+
+    The matrix faces -y at the index, with column zero at -x. The spatial
+    card field reads from +y at zero, so turn it around to match the matrix.
+    Sampling both passes independently accounts for their different LED timings.
+    """
+    field = card(image, geometry, angle_deg + 180.0, top_row=top_row)
+    return _card_sampler(geometry).frame(field)
 
 
 def readable_card(image: np.ndarray, geometry: DisplayGeometry, angle_deg: float = 0.0,

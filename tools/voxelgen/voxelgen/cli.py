@@ -20,7 +20,7 @@ import numpy as np
 from . import animations, animfile, font, lint, mesh, preview
 from .geometry import FIRMWARE_DIR, REPO_ROOT, DisplayGeometry, default_geometry
 from .sample import NORMAL, Sampler
-from .scenes import readable_card
+from .scenes import card_frame, readable_card
 from .volume import Animation, shell
 
 ANIM_DIR = FIRMWARE_DIR / "animations"
@@ -162,6 +162,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def cmd_text(args: argparse.Namespace) -> int:
     g = _geometry(args)
+    render = readable_card if args.readable_both_sides else card_frame
     frames = []
     if args.frame_ms <= 0 or args.hold_ms <= 0:
         raise SystemExit("--frame-ms and --hold-ms must be positive")
@@ -172,7 +173,7 @@ def cmd_text(args: argparse.Namespace) -> int:
             image = np.concatenate([image, pad], axis=1)
         for i in range(image.shape[1]):
             cols = np.arange(i, i + g.cols) % image.shape[1]
-            frames.append(readable_card(image[:, cols], g, args.angle, top_row=1))
+            frames.append(render(image[:, cols], g, args.angle, top_row=1))
     else:  # one character at a time, on a turning card
         per = max(1, args.hold_ms // args.frame_ms)
         n = per * len(args.text)
@@ -182,7 +183,7 @@ def cmd_text(args: argparse.Namespace) -> int:
         for i in range(n):
             angle = args.angle + i * turn
             ch = font.glyph(args.text[i // per])
-            frames.append(readable_card(ch, g, angle, top_row=1))
+            frames.append(render(ch, g, angle, top_row=1))
     anim = Animation(args.name, np.stack(frames), args.frame_ms)
     path = animfile.write(anim, args.out or ANIM_DIR / f"{args.name}.h",
                           "python -m voxelgen " + " ".join(sys.argv[1:]))
@@ -260,6 +261,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=("scroll", "spin"), default="scroll",
                    help="scroll across a still card, or one character at a time on a "
                         "turning card")
+    p.add_argument("--readable-both-sides", action="store_true",
+                   help="print a sign in reading order on each face (default: one cutout)")
     p.add_argument("--angle", type=float, default=0.0, help="card direction, degrees")
     p.add_argument("--frame-ms", type=int, default=90)
     p.add_argument("--hold-ms", type=int, default=600, help="spin mode: time per character")

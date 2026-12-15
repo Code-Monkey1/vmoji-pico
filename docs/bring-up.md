@@ -1,8 +1,10 @@
 # Bring-up
 
 The assembled display powers up, spins, detects the IR beam and has shown the L while
-spinning. The first test showed two copies on the right and none from behind. The revised L and index filter
-still need a spin test. Brightness is uneven and the LED resistor work is pending.
+spinning. The first test showed two copies on the right and none from behind.
+After the pulse filter change, the extra image disappeared and both views showed a
+clear L on the left. The new mirrored rear pass still needs a spin test.
+Brightness is uneven and the LED resistor work is pending.
 No over-current issue was reported in the initial checks.
 
 ## Spin test without a cable
@@ -25,7 +27,7 @@ path back into the receiver. Disabling telemetry cannot isolate that path. See t
 
 | `VMOJI_BOOT_MODE` | What to check |
 |---|---|
-| `BOOT_L` (default) | From the front and from the back, look for one upright stem on your left, a foot going right towards the axis and one top marker. |
+| `BOOT_L` (default) | From the front, the stem is on your left and the foot points right. From behind, the stem is on your right and the foot points left. The marker stays at the top. |
 | `BOOT_INDEX_BAR` | Look for a single plane across the diameter from either side. A second plane suggests a repeat trigger or phase jitter. |
 | `BOOT_CALIB` | Check direction and spacing against the [calibration table](animations.md#first-time-on-the-real-display). |
 | `BOOT_PLAYLIST` | After the LED resistor work, check that the show advances and wraps. Manual test patterns stay out of the loop. |
@@ -35,12 +37,13 @@ starts one scan. Without pulses the scan ends and the LEDs go dark. The playlist
 continues while stopped. No command or auto-show lock is required.
 
 The LEDs face one way. The L and index bar each use two slices half a turn apart,
-one per viewing side. Both passes use the same physical columns, so each viewer sees
-the L on their own left. The letter can still fade when viewed edge-on.
+one per viewing side. Half a turn later the opposite column passes through each
+radius, so the firmware reverses the columns to keep the L in the same place.
+The letter can still fade when viewed edge-on.
 
 Two nearby copies **from the same viewpoint** are a different issue. Check
-`BOOT_INDEX_BAR` too. The L uses only the left columns on both passes, so a
-mismatch between left and right columns cannot explain a second L.
+`BOOT_INDEX_BAR` too. If only the alignment between the front and back looks
+wrong, check the matrix centring and the [calibration still](animations.md#first-time-on-the-real-display).
 Check for multiple beam crossings or an unstable trigger position. The production
 filter rejects edges closer than `ROT_EST_MIN_PERIOD_US` and, once a turn has been
 measured, within `ROT_EST_GUARD_SIXTEENTHS` sixteenths of the last accepted index.
@@ -84,8 +87,9 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 1. `send "M sim"`, then `send "V 1"` (the asymmetric L).
 2. `send "?"`: expect `mode=sim`, with `rpm` and `period` at the fixed simulated rate
    (`ROTATION_SIM_RPM` in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h)).
-3. On a stationary board look for the L on the left with the foot near the bottom
-   and the marker on the top row. Upside down means the row/height
+3. On a stationary board the two passes overlap in time. Expect an L on the left
+   and its reflection on the right, with both feet near the bottom and both
+   markers on the top row. Upside down means the row/height
    flip, `geometry_row_to_z()` in [`vmoji-fw/pov/geometry.h`](../vmoji-fw/pov/geometry.h), is wrong for this
    mount.
 4. Optional, with a logic analyzer on a column GPIO: blank, settle

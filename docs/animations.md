@@ -87,10 +87,13 @@ angles (48). A few properties of the hardware decide what reads well:
 - **The LEDs face one way.** They sit on one face of the matrix and light mostly forward. A
   3D point is sampled twice per turn, once facing each way. You see the pass that faces you.
   - Flat pictures belong on a *card*, a plane through the axis. The `alphabet`,
-    `smiley`, `marquee` and CLI text use `scenes.readable_card`. It applies the artwork
-    in LED column order on both passes, so both sides read left to right. The built-in
-    L and index bar use the same principle in firmware. For a transparent sheet
-    with a mirrored reverse side, use the spatial field `scenes.card`.
+    `smiley`, `marquee` and CLI text use `scenes.card_frame` to sample a single
+    cutout in space. Its reverse side looks mirrored. The built-in L follows
+    the same rule. Turning 3D shapes and meshes already sample their positions
+    in space on both passes, so they need no extra flip.
+  - A sign that must read left to right from either side is an exception. Use
+    `scenes.readable_card` or the text command's `--readable-both-sides` option.
+    Asymmetric features then change physical position between passes.
   - To preview both faces of the scrolling sign, run
     `.venv/bin/python -m voxelgen preview marquee` with `--azimuth 90` and
     `--azimuth 270` in separate output directories.
@@ -124,6 +127,7 @@ Everything below runs from `tools/voxelgen`. A new animation is written to
 ```bash
 .venv/bin/python -m voxelgen text "HAPPY BIRTHDAY" --name birthday             # scrolls on a card
 .venv/bin/python -m voxelgen text "VMOJI" --name vmoji --mode spin --hold-ms 800 # a letter at a time
+.venv/bin/python -m voxelgen text "OPEN" --name sign --readable-both-sides     # two-sided sign
 ```
 
 The font is 5×7 (`font.py`): A–Z, 0–9, some punctuation and a heart. The 8×8 sprites
@@ -257,4 +261,5 @@ can read them back (`preview`, `info`, `check`), as long as they keep the layout
   include; `voxelgen check` says which.
 - **Auto-show never starts.** For the cable-free loop, use `BOOT_PLAYLIST`. Bench auto-show
   needs steady index pulses and ignores sim mode. `A auto` restores it after a host takeover.
-- **An animation looks mirrored or runs backwards.** See the `calib` table above.
+- **Text looks mirrored from behind.** This is expected for a cutout. For a sign, use
+  `--readable-both-sides`. If the front is mirrored too, check the `calib` table above.

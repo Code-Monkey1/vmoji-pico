@@ -41,12 +41,22 @@ def test_animations_loop_smoothly(built):
         assert seam <= 3 * step + 0.01, (name, seam, step)
 
 
-def test_signs_keep_physical_columns_on_the_return_pass(built):
+def test_cutouts_reach_the_same_position_on_the_return_pass(built):
     g, anims = built
     half = g.slices // 2
     for name in ("alphabet", "marquee", "smiley"):
-        f = anims[name].frames
-        assert np.array_equal(f[:, :half], f[:, half:]), name
+        asymmetric = False
+        for frame in anims[name].frames:
+            active = np.flatnonzero(frame.any(axis=(1, 2)))
+            if not active.size:
+                continue
+            # Split the two visits without cutting a card that crosses angle zero.
+            aligned = np.roll(frame, half // 2 - active[0], axis=0)
+            first = aligned[:half].any(axis=0)
+            second = aligned[half:].any(axis=0)
+            assert np.array_equal(first, second[::-1]), name
+            asymmetric |= not np.array_equal(first, second)
+        assert asymmetric, name
 
 
 def test_calib_is_asymmetric(built):

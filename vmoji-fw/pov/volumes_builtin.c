@@ -32,12 +32,18 @@ static void draw_wireframe_cube(VolumeFrame *frame)
     }
 }
 
-/* The LEDs face the opposite viewer half a turn later. Keep the same
- * physical columns so each viewer sees column zero on their own left.
- * Only for flat signs: 3D content already samples both sides of the axis. */
-static void repeat_for_back(VolumeFrame *frame)
+/* The LEDs face the opposite viewer half a turn later. Column zero is
+ * still on that viewer's left, but now occupies the original right edge.
+ * Reverse the columns to keep the shape in place. Only for these flat
+ * patterns: 3D content already samples both sides of the axis. */
+static void draw_back_of_plane(VolumeFrame *frame)
 {
-    frame->slice[slice_at_deg(180)] = frame->slice[0];
+    VolumeSlice *back = &frame->slice[slice_at_deg(180)];
+    for (int row = 0; row < NB_ROW; row++) {
+        for (int col = 0; col < NB_COL; col++) {
+            back->voxel[row][NB_COL - 1 - col] = frame->slice[0].voxel[row][col];
+        }
+    }
 }
 
 static void draw_asymmetric_l(VolumeFrame *frame)
@@ -55,7 +61,7 @@ static void draw_asymmetric_l(VolumeFrame *frame)
     }
     /* Small tip marker at the top (z=7) so up/down is obvious if inverted. */
     volume_set(frame, 0, geometry_radius_to_col_neg(4), 7, true);
-    repeat_for_back(frame);
+    draw_back_of_plane(frame);
 }
 
 static void draw_index_bar(VolumeFrame *frame)
@@ -66,7 +72,7 @@ static void draw_index_bar(VolumeFrame *frame)
             volume_set_radius(frame, 0, r, z, true);
         }
     }
-    repeat_for_back(frame);
+    draw_back_of_plane(frame);
 }
 
 void volumes_builtin_draw(int id, VolumeFrame *frame)

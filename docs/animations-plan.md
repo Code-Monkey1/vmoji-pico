@@ -16,11 +16,13 @@ first session with the hardware. Delete it once those checks are done.
 
 The rotor spins, powers up and detects the IR beam. The original L appeared on the
 right with a second copy roughly 10–15° away and was invisible from behind.
+The next spin test confirmed the nearby duplicate was gone. The L appeared
+upright on the left from both sides, exposing the need to mirror the rear pass.
 Brightness remains uneven. No over-current problem was observed during these checks.
 
 ## Still to verify on the hardware
 
-- A single left-hand L from each side with the revised pulse filter ([spin test](bring-up.md#spin-test-without-a-cable)).
+- One L fixed in space, left at the front and reversed on the right at the back ([spin test](bring-up.md#spin-test-without-a-cable)).
 - Cable-free playback with `BOOT_PLAYLIST` after the LED resistor work.
 - Spin direction and the +radius side: the `calib` still ([Animations](animations.md#first-time-on-the-real-display)).
 - The new scan schedule on a real rotor: steps placed from the index edge's timestamp
