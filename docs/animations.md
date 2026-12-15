@@ -3,7 +3,7 @@
 The display can play animated volumes: a candle, a big fire, a beating heart, fireworks,
 letters and more. They are made on the PC by **voxelgen** (`tools/voxelgen`) and saved as C
 header files in [`vmoji-fw/animations/`](../vmoji-fw/animations), one per animation, which
-the firmware compiles in. When the rotor spins up, the board plays them on its own.
+the firmware compiles in. Select `BOOT_PLAYLIST` for cable-free playback.
 
 ```mermaid
 flowchart LR
@@ -32,28 +32,33 @@ Then, from `tools/voxelgen`:
 .venv/bin/python -m voxelgen check                # validate the playlist
 ```
 
-Build and flash the firmware as usual ([Firmware](firmware.md)). The animations included in
-[`playlist.h`](../vmoji-fw/animations/playlist.h) are compiled in, in its order.
+To rebuild **all** shipped headers, including Suzanne, install Blender and run
+[`tools/regenerate-animations.sh`](../tools/regenerate-animations.sh) from the repository
+root. It exports the Blender demo in a temporary directory, runs voxelgen and checks
+[`playlist.h`](../vmoji-fw/animations/playlist.h). The playlist itself stays hand-edited.
+Run the helper after changing `ANGULAR_SLICES`, `GEOMETRY_SPIN_CCW` or `VMOJI_COL_WEIGHTS`,
+then rebuild the firmware. Changing only the boot selection needs just a firmware rebuild.
 
-On the display:
+### Playback
 
-- **Spin the rotor.** After `AUTOSHOW_LOCK_REVS` steady revolutions (or `AUTOSHOW_LOCK_MS` of
-  steady spinning, for a slow rotor) the board switches to pov mode and
-  plays the playlist: each animation for about `ANIM_PLAYLIST_SLOT_MS` (15 s, in whole loops,
-  `MAGIC_FLAGS.h`), then the next. The test patterns (`calib`, `rings`) are marked *manual*
-  and only play on request. It works from 60 RPM up (`ROT_EST_MAX_PERIOD_US`), though it only
-  looks like a solid volume from about 1500 RPM. When the rotor stops it goes
-  back to static mode. This is *auto-show* (`autoshow.h`); it does not need a host.
-- **Or drive it** with the `A` command ([Commands](commands.md)): `A ?` lists, `A 2` or
-  `A heart` loops one, `A all` plays them all, `A off` stops, `A auto` hands the display back
-  to auto-show. Any display command from a host turns auto-show off until `A auto`.
-- Animations show in pov and sim mode. `M sim` with the rotor still is a quick check that the
-  firmware plays them (the image smears, but it moves).
+- **Cable-free show.** Set `VMOJI_BOOT_MODE` to `BOOT_PLAYLIST` in
+  [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h). Follow the [spin test](bring-up.md#spin-test-without-a-cable)
+  to flash and switch power sources. The player starts at boot and loops in playlist
+  order. Each clip plays whole loops for about `ANIM_PLAYLIST_SLOT_MS`. Manual patterns
+  (`calib`, `rings`) are skipped. The display scans only on real IR pulses.
+- **Bench auto-show.** With `BOOT_BENCH`, `AUTOSHOW_AT_BOOT` enabled and
+  `ROTATION_HAND_SPIN` off, the static demo switches to the playlist after
+  `AUTOSHOW_LOCK_REVS` steady revolutions or the slow-rotor time threshold
+  `AUTOSHOW_LOCK_MS`. Stopping returns to static mode.
+- **USB bench control.** With `VMOJI_TELEMETRY` enabled, use the
+  [`A` command](commands.md). `A ?` lists clips, `A heart` loops one, `A all` plays
+  the show, `A off` stops it and `A auto` re-enables auto-show. Try `M sim` with the
+  rotor still to check movement. Display commands take over from auto-show.
 
 ## First time on the real display
 
-POV at full speed has not been tried on this hardware yet ([Bring-up](bring-up.md)), so start
-with the calibration still: `M pov`, then `A calib` (it is first in the playlist, `A 0`).
+The rotor has shown the built-in L. For the next orientation check, select `BOOT_CALIB`
+and follow [Bring-up](bring-up.md). This shows the same still as `A calib` on the bench.
 
 **Before you flash anything filled** (the heart, the morph, the fire), the LED series resistors must be
 in place: several animations light up to half the volume, and up to 8 LEDs share a column pin
@@ -64,12 +69,12 @@ What `calib` should look like, standing in front of the tall bar:
 | You see | It means |
 |---------|----------|
 | A tall bar, a spoke on the **top** row running from it to the axis, a short bar at the bottom a quarter turn to your **right**, and dots every 30° on the two bottom rows | All correct |
-| The short bar on your **left** | The spin direction is the other way: set `GEOMETRY_SPIN_CCW` to 0 in `MAGIC_FLAGS.h`, rebuild and regenerate |
+| The short bar on your **left** | The spin direction is the other way: toggle `GEOMETRY_SPIN_CCW`, regenerate all headers, then rebuild |
 | The spoke at the bottom | Rows are upside down: `geometry_row_to_z()` in `geometry.h` |
-| The dots unevenly spaced, or a gap or overlap near the tall bar | Scan timing drifts within a turn: report it, with the RPM (`?`) |
-| Everything doubled, two images a few degrees apart | The two halves of the matrix disagree: the axis is not between the centre columns (`axis_offset` in voxelgen's `DisplayGeometry`) |
+| The dots unevenly spaced, or a gap or overlap near the tall bar | Scan timing drifts within a turn: compare with `BOOT_INDEX_BAR` |
+| Everything doubled, two images a few degrees apart | Check `BOOT_L` first for repeated index triggers. If only 3D shapes double, check the spin axis between the centre columns (`axis_offset` in voxelgen’s `DisplayGeometry`) |
 
-The tall bar marks angle 0, where slice 0 starts: wherever the IR index fires. To turn the
+The tall bar marks scene angle zero at the IR index. A clockwise rotor plays the slices in reverse. To turn the
 content, change where the index sensor triggers, or rotate the scenes in voxelgen.
 
 ## What looks good on this display
@@ -80,10 +85,15 @@ angles (48). A few properties of the hardware decide what reads well:
 - **Detail goes around the axis.** Height and radius are coarse, angle is fine. Shapes that
   turn are seen by the whole room; the built-ins all move or turn.
 - **The LEDs face one way.** They sit on one face of the matrix and light mostly forward. A
-  point in space is lit twice per turn, once facing each way, and you only see the pass that
-  faces you. Consequences:
-  - Flat pictures belong on a *card*, a plane through the axis (`scenes.card`). There the
-    LEDs face the viewer. The `alphabet`, `smiley` and `marquee` animations use cards.
+  3D point is sampled twice per turn, once facing each way. You see the pass that faces you.
+  - Flat pictures belong on a *card*, a plane through the axis. The `alphabet`,
+    `smiley`, `marquee` and CLI text use `scenes.readable_card`. It applies the artwork
+    in LED column order on both passes, so both sides read left to right. The built-in
+    L and index bar use the same principle in firmware. For a transparent sheet
+    with a mirrored reverse side, use the spatial field `scenes.card`.
+  - To preview both faces of the scrolling sign, run
+    `.venv/bin/python -m voxelgen preview marquee` with `--azimuth 90` and
+    `--azimuth 270` in separate output directories.
   - Text wrapped around the outer surface (`scenes.wrap`) is always seen edge on. Avoid it.
   - Points on the line of sight through the axis are lit while the matrix is edge on to
     you, so the middle of a shape looks dimmer than its sides.
@@ -193,7 +203,8 @@ fall out of the same rule.
 animation, `#include "<name>.h"` there and add `&anim_<name>` to `VMOJI_PLAYLIST_ENTRIES`, in
 play order; to remove one, delete both lines. `voxelgen check` tells you if the two disagree.
 `A <n>` counts from 0 in that order, and `calib` stays first. A scene marked `manual=True` in
-its `Spec` (a test pattern) is embedded but left out of the auto playlist. A frame is
+its `Spec` (a test pattern) is left out of the auto playlist. Standalone `BOOT_L` and
+`BOOT_INDEX_BAR` builds with telemetry off omit the animation table entirely. A frame is
 `ANIM_FRAME_BYTES` (`ANGULAR_SLICES` × `NB_COL`, 384 bytes) of flash, so a second at 20 frames per second is about 8 KB. The
 whole playlist must stay under `MAX_TOTAL_BYTES` in `lint.py` (the Pico has 2 MB of flash);
 `check` enforces it, and the firmware loads at most `POV_MAX_CLIPS` animations
@@ -240,11 +251,10 @@ can read them back (`preview`, `info`, `check`), as long as they keep the layout
 
 - **`animation N rejected: ...` in the log.** A hand-edited `AnimClip` with no frames, a zero
   frame time, zero loops or no name (`animation_check`); regenerate the header.
-- **The build fails with "was generated for N slices".** Regenerate with `voxelgen build`
-  after changing `ANGULAR_SLICES` (and Blender or mesh animations with their own command,
-  written at the top of their header).
+- **The build fails with "was generated for N slices".** Run `tools/regenerate-animations.sh`
+  after changing `ANGULAR_SLICES`. Rebuild any extra custom meshes with the commands in their headers.
 - **The build fails with "'anim_x' undeclared".** `playlist.h` lists an animation it doesn't
   include; `voxelgen check` says which.
-- **Auto-show never starts.** It needs steady index pulses: check `?` reports a sensible
-  `rpm`, and that no host command took over (send `A auto`). It ignores sim mode.
+- **Auto-show never starts.** For the cable-free loop, use `BOOT_PLAYLIST`. Bench auto-show
+  needs steady index pulses and ignores sim mode. `A auto` restores it after a host takeover.
 - **An animation looks mirrored or runs backwards.** See the `calib` table above.

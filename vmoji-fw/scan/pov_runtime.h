@@ -31,9 +31,6 @@ int pov_runtime_volume_id(void);
  */
 void pov_runtime_service(void);
 
-/** Log how many compiled-in animations loaded (call once telemetry is up). */
-void pov_runtime_report_animations(void);
-
 /**
  * Auto-show (autoshow.h): call every main-loop pass, in every mode. Switches
  * to pov mode and the playlist when the rotor spins up, back to static when

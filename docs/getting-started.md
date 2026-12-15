@@ -106,8 +106,8 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Blender is optional: it is only needed to export your own Blender scenes
-([Animations](animations.md#blender)).
+Blender is optional for firmware builds. Install it to export Blender scenes or
+regenerate the full playlist, which includes Suzanne ([Animations](animations.md#blender)).
 
 ## 5. 3D: the BOSL2 library
 

@@ -8,29 +8,22 @@
 #include "pio_scan.h"
 #include "pov_service.h"
 #include "rotation_sync.h"
-#include "telemetry.h"
-#include "telemetry_flags.h"
+#include "host_link.h"
 
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
-
-#include <stdio.h>
-#include <string.h>
 
 /* POV_MAX_CLIPS and AUTOSHOW_AT_BOOT live in MAGIC_FLAGS.h. */
 
 static PovService g_svc;
 static AnimClip g_clips[POV_MAX_CLIPS];
 static uint8_t g_clip_count;
-static unsigned g_clip_rejects;
 static Autoshow g_autoshow;
 static volatile uint32_t g_core1_period_us = ROTATION_SIM_PERIOD_US;
 static volatile uint32_t g_core1_edge_us;
 static volatile bool g_core1_stop = true;
 static volatile bool g_display_active;
-static volatile bool g_fifo_overflow;
-static bool g_fifo_ovf_logged;
 
 /* Returns false if the word was dropped. */
 static bool fifo_try_push(uint32_t cmd)
@@ -40,7 +33,7 @@ static bool fifo_try_push(uint32_t cmd)
         return true;
     }
     /* FIFO full: still publish stop via flag; count overflow. */
-    g_fifo_overflow = true;
+    host_link_fifo_overflow();
     for (int i = 0; i < 64; i++) {
         if (multicore_fifo_wready()) {
             multicore_fifo_push_blocking(cmd);
@@ -76,6 +69,7 @@ static void plat_signal_start(const PovScanStart *start)
          * core 0 would keep protecting a slot core 1 never received. */
         pov_service_release_scan(&g_svc, start->gen);
     }
+    host_link_note_scan();
 }
 
 static void plat_signal_stop(void)
@@ -83,11 +77,6 @@ static void plat_signal_stop(void)
     g_core1_stop = true;
     __dmb();
     (void)fifo_try_push(CORE1_CMD_STOP); /* g_core1_stop above still stops it */
-}
-
-static void plat_note_scan(void)
-{
-    telemetry_note_scan();
 }
 
 static void plat_sync_reset(void)
@@ -130,7 +119,6 @@ static const PovPlatform g_plat = {
     .blank = plat_blank,
     .signal_start = plat_signal_start,
     .signal_stop = plat_signal_stop,
-    .note_scan = plat_note_scan,
     .sync_reset = plat_sync_reset,
     .sync_set_sim = plat_sync_set_sim,
     .sync_service = plat_sync_service,
@@ -189,20 +177,16 @@ static void core1_entry(void)
 }
 
 /* Check every compiled-in animation once (kAnimTable); a bad one is skipped
- * (and counted), the good ones are copied into g_clips in playlist order. */
+ * (and counted by the host link), the good ones are copied into g_clips in playlist order. */
 static void load_animations(void)
 {
     g_clip_count = 0;
-    g_clip_rejects = 0;
     for (unsigned i = 0; i < kAnimTableCount; i++) {
         if (g_clip_count >= POV_MAX_CLIPS) {
-            g_clip_rejects += kAnimTableCount - i;
             break;
         }
         if (animation_check(kAnimTable[i]) == NULL) {
             g_clips[g_clip_count++] = *kAnimTable[i];
-        } else {
-            g_clip_rejects++;
         }
     }
 }
@@ -210,16 +194,21 @@ static void load_animations(void)
 void pov_runtime_init(void)
 {
     pov_service_init(&g_svc, &g_plat);
-    load_animations();
-    pov_service_set_clips(&g_svc, g_clips, g_clip_count);
+    /* A standalone L or index test never needs the animation table. */
+    if (VMOJI_TELEMETRY || (VMOJI_BOOT_MODE != BOOT_L && VMOJI_BOOT_MODE != BOOT_INDEX_BAR)) {
+        load_animations();
+        pov_service_set_clips(&g_svc, g_clips, g_clip_count);
+    }
+    pov_service_boot(&g_svc, VMOJI_BOOT_MODE);
     /* Never in a hand-spin bring-up build: a steady pencil rhythm would
      * otherwise start the show and switch modes under the bring-up steps. */
-    autoshow_init(&g_autoshow, AUTOSHOW_AT_BOOT != 0 && ROTATION_HAND_SPIN == 0);
+    if (VMOJI_BOOT_MODE == BOOT_BENCH || VMOJI_TELEMETRY) {
+        autoshow_init(&g_autoshow, VMOJI_BOOT_MODE == BOOT_BENCH &&
+                                    AUTOSHOW_AT_BOOT && !ROTATION_HAND_SPIN);
+    }
     g_core1_period_us = ROTATION_SIM_PERIOD_US;
     g_core1_stop = true;
     g_display_active = false;
-    g_fifo_overflow = false;
-    g_fifo_ovf_logged = false;
 }
 
 void pov_runtime_start_core1(void)
@@ -254,31 +243,7 @@ void pov_runtime_request_rebake(void)
 
 void pov_runtime_service(void)
 {
-    if (g_fifo_overflow && !g_fifo_ovf_logged) {
-        g_fifo_ovf_logged = true;
-        telemetry_set_flag(VMOJI_FLAG_FIFO_OVF, true);
-        telemetry_log("core1 FIFO overflow");
-    }
     pov_service_service(&g_svc);
-}
-
-void pov_runtime_report_animations(void)
-{
-    char line[64];
-    snprintf(line, sizeof(line), "animations: %u loaded, %u rejected", (unsigned)g_clip_count,
-             g_clip_rejects);
-    telemetry_log(line);
-    /* Say why, for each reject. */
-    for (unsigned i = 0; g_clip_rejects > 0 && i < kAnimTableCount; i++) {
-        const char *why = animation_check(kAnimTable[i]);
-        if (why != NULL) {
-            snprintf(line, sizeof(line), "animation %u rejected: %s", i, why);
-            telemetry_log(line);
-        } else if (i >= POV_MAX_CLIPS) {
-            snprintf(line, sizeof(line), "animation %u skipped: over POV_MAX_CLIPS", i);
-            telemetry_log(line);
-        }
-    }
 }
 
 void pov_runtime_autoshow_service(void)
@@ -297,12 +262,12 @@ void pov_runtime_autoshow_service(void)
     case AUTOSHOW_START:
         pov_service_set_mode(&g_svc, APP_MODE_POV);
         pov_service_play_all(&g_svc);
-        telemetry_log("autoshow: rotor spinning, playing the animations");
+        host_link_autoshow(true);
         break;
     case AUTOSHOW_STOP:
         pov_service_stop_anim(&g_svc);
         pov_service_set_mode(&g_svc, APP_MODE_STATIC);
-        telemetry_log("autoshow: rotor stopped");
+        host_link_autoshow(false);
         break;
     case AUTOSHOW_NONE:
         break;

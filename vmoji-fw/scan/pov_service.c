@@ -1,5 +1,6 @@
 #include "pov_service.h"
 
+#include "app_mode.h"
 #include "core1_cmd.h"
 #include "geometry.h"
 #include "volumes_builtin.h"
@@ -74,8 +75,35 @@ void pov_service_init(PovService *svc, const PovPlatform *plat)
     svc->display_active = false;
     svc->core_stop = true;
     svc->mode = APP_MODE_STATIC;
+    /* 0 wireframe cube, 1 asymmetric L, 2 index bar at θ=0 and half a turn later. */
     svc->volume_id = 1;
     anim_player_init(&svc->player, NULL, 0);
+    bake_active_content(svc);
+}
+
+_Static_assert(VMOJI_BOOT_MODE >= BOOT_BENCH && VMOJI_BOOT_MODE <= BOOT_PLAYLIST,
+               "Unknown VMOJI_BOOT_MODE");
+
+void pov_service_boot(PovService *svc, int boot_mode)
+{
+    if (boot_mode == BOOT_BENCH) {
+        return;
+    }
+    pov_service_set_mode(svc, APP_MODE_POV);
+    /* Keep the L as a visible fallback if the selected clip is missing. */
+    if (boot_mode == BOOT_PLAYLIST) {
+        pov_service_play_all(svc);
+    } else if (boot_mode == BOOT_CALIB) {
+        for (int i = 0; i < svc->player.count; i++) {
+            if (strcmp(svc->player.clips[i].name, "calib") == 0) {
+                pov_service_play_anim(svc, i);
+                break;
+            }
+        }
+    } else if (boot_mode == BOOT_INDEX_BAR) {
+        pov_service_set_volume(svc, 2);
+    }
+    /* Even an index arriving during startup must see the selected content. */
     bake_active_content(svc);
 }
 
@@ -211,7 +239,6 @@ void pov_service_service(PovService *svc)
             .gen = svc->start_gen,
         };
         svc->plat->signal_start(&start);
-        svc->plat->note_scan();
     }
 
     /* A new animation frame is due: bake it (after the revolution start). */

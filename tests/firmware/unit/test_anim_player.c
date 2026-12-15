@@ -127,6 +127,7 @@ static void test_playlist_slot(void)
     AnimPlayer p;
     anim_player_init(&p, clips, 4);
     TEST_CHECK_EQ_U32(p.slot_ms, ANIM_PLAYLIST_SLOT_MS);
+    p.slot_ms = 15000; /* Fixed example, independent of the tuned slot. */
     anim_player_play_all(&p, 0);
     anim_player_update(&p, 15999);
     TEST_CHECK_EQ_INT(anim_player_clip_index(&p), 0);

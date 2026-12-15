@@ -11,7 +11,6 @@ typedef struct {
     int blank_count;
     int start_count;
     int stop_count;
-    int note_scan_count;
     uint32_t last_period_us;
     uint32_t last_edge_us;
     uint8_t last_slot;

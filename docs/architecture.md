@@ -30,9 +30,9 @@ flowchart LR
 - **Timing.** An IR LED on the base shines up at an IR receiver on the rotor once per turn.
   That pulse (the *index*) tells the firmware where "angle zero" is and how fast the rotor
   turns.
-- **Host link.** A USB or UART cable carries commands to the board and telemetry back.
-  There is no wireless data link, so the cable is for bench work with the rotor stopped or
-  turned slowly by hand (or in simulation mode, below).
+- **Optional bench link.** With `VMOJI_TELEMETRY` enabled a USB or UART cable carries commands to the board and telemetry back.
+  There is no wireless data link, so the cable is for bench work with the rotor stopped.
+  [Bring-up](bring-up.md) covers power isolation and cable-free tests.
 
 ## How a 3D image is drawn
 
@@ -63,24 +63,26 @@ overhead never add up over a turn ([`scan_timing.h`](../vmoji-fw/scan/scan_timin
 
 | Mode | What it shows | Who scans the matrix |
 |------|---------------|----------------------|
-| `static` (boot default) | Flat 8×8 content: glyphs, scores, the pixel walk | Core 0, row by row |
+| `static` (`BOOT_BENCH`) | Flat 8×8 content: glyphs, scores, the pixel walk | Core 0, row by row |
 | `pov` | 3D volumes and animations, synchronised to the IR index | Core 1, timer-paced |
 | `sim` | Same as `pov`, with a simulated index at a fixed rate (`ROTATION_SIM_RPM`) | Core 1, timer-paced |
 
-Switch modes with the `M` command ([Commands](commands.md)). On power-up the board loops a
-*boot demo*, a pixel walk that shows it is alive, until a host takes over the display.
+`VMOJI_BOOT_MODE` selects a fixed POV test (default `BOOT_L`), the looping show
+(`BOOT_PLAYLIST`) or the static bench demo (`BOOT_BENCH`). In bench mode a pixel
+walk runs until a host or auto-show takes over. With the host link enabled, use
+the [`M` command](commands.md) to switch modes.
 
 ### The two cores
 
-**Core 0** runs one short loop ([`main.c`](../vmoji-fw/main.c)):
+**Core 0** runs the POV service and kicks the watchdog in a standalone rotor build
+([`main.c`](../vmoji-fw/main.c)). For bench or host control the loop also handles mode changes.
 
-1. advance the boot demo, if it is running;
-2. scan the matrix (static mode) or service the POV state machine (pov/sim);
-3. read commands from USB and UART;
-4. let auto-show switch to the animations when the rotor spins up, and back when it stops
-   ([Animations](animations.md));
-5. send telemetry;
-6. kick the watchdog.
+1. Advance the boot demo if running.
+2. Scan the matrix in static mode or service the POV state machine in pov/sim.
+3. Read commands from USB and UART if enabled.
+4. Let [auto-show](animations.md) respond to spin-up or stopping if enabled.
+5. Send telemetry if enabled.
+6. Kick the watchdog.
 
 **Core 1** only scans in pov/sim mode. It waits for core 0 to signal a new turn, then plays
 that turn's list of GPIO masks, each at its scheduled time on the microsecond timer. The
@@ -113,7 +115,9 @@ flowchart LR
 
 ### Talking to a host
 
-USB (CDC serial) and UART0 carry the same traffic:
+[`host_link.c`](../vmoji-fw/link/host_link.c) handles bench input and reporting.
+With `VMOJI_TELEMETRY` off, CMake omits the whole link and USB CDC driver.
+When enabled, USB (CDC serial) and UART0 carry the same traffic.
 
 - **Commands** go to the board as short text lines, so you can type them by hand:
   [Commands](commands.md).
@@ -140,5 +144,5 @@ sources on your PC with fakes for the hardware. How that stays true:
 | Mux step | One time step of the scan: one column lit, with its rows' pattern. |
 | Scanlist | The baked list of mux steps (GPIO masks) for one turn. |
 | Row dwell | In static mode, how long each row stays lit (the `D` command). |
-| Boot demo | The pixel walk the board loops from power-up until a host takes over. |
+| Boot demo | The bench pixel walk until a host or auto-show takes over. |
 | Activity pixel | The bottom-right LED, which blinks after `H` or `S` in static mode. |

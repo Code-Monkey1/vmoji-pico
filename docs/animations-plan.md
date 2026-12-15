@@ -1,7 +1,7 @@
 # Animation work: status and open questions
 
 The animation work on the `generate-3D-animations` branch is described in
-[Animations](animations.md). This page only tracks what is verified and what is not, for the
+[Animations](animations.md). This page only tracks what is verified and what is not, after the
 first session with the hardware. Delete it once those checks are done.
 
 ## Verified off the board
@@ -12,8 +12,16 @@ first session with the hardware. Delete it once those checks are done.
 - The firmware builds with the playlist embedded.
 - Previews of every built-in animation were inspected (`voxelgen preview`).
 
-## Not verified: needs the hardware
+## First hardware session
 
+The rotor spins, powers up and detects the IR beam. The original L appeared on the
+right with a second copy roughly 10–15° away and was invisible from behind.
+Brightness remains uneven. No over-current problem was observed during these checks.
+
+## Still to verify on the hardware
+
+- A single left-hand L from each side with the revised pulse filter ([spin test](bring-up.md#spin-test-without-a-cable)).
+- Cable-free playback with `BOOT_PLAYLIST` after the LED resistor work.
 - Spin direction and the +radius side: the `calib` still ([Animations](animations.md#first-time-on-the-real-display)).
 - The new scan schedule on a real rotor: steps placed from the index edge's timestamp
   (`scan_timing.h`). Check the dots of `calib` are evenly spaced and the image does not

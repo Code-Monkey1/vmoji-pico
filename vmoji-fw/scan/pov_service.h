@@ -40,7 +40,6 @@ typedef struct {
     /** Hand a revolution to core 1; the list must outlive the revolution. */
     void (*signal_start)(const PovScanStart *start);
     void (*signal_stop)(void);
-    void (*note_scan)(void);
     void (*sync_reset)(void);
     void (*sync_set_sim)(bool enabled);
     void (*sync_service)(void);
@@ -75,6 +74,9 @@ typedef struct {
 } PovService;
 
 void pov_service_init(PovService *svc, const PovPlatform *plat);
+
+/** Select VMOJI_BOOT_MODE after registering the clips, before core 1 starts. */
+void pov_service_boot(PovService *svc, int boot_mode);
 
 void pov_service_set_mode(PovService *svc, AppMode mode);
 AppMode pov_service_mode(const PovService *svc);

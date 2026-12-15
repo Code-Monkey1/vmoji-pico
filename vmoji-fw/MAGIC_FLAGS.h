@@ -16,6 +16,25 @@
 // 1. Build mode: bring-up / calibration versus production
 // ---------------------------------------------------------------------------
 
+/* Pick one boot screen. All POV choices use the real IR index, start without
+ * a host and stay in POV when the rotor stops (dark until the next pulse).
+ * Use BOOT_PLAYLIST for the show, BOOT_L to check for a doubled image. */
+#define BOOT_BENCH     0  // Static demo, optional auto-show
+#define BOOT_L         1  // Left-hand L, one slice per face
+#define BOOT_INDEX_BAR 2  // Full diameter, one slice per face
+#define BOOT_CALIB     3  // Voxelgen orientation still
+#define BOOT_PLAYLIST  4  // Loop the show, skipping manual test patterns
+#ifndef VMOJI_BOOT_MODE
+#define VMOJI_BOOT_MODE BOOT_L
+#endif
+
+/* 0 strips the entire host link, including commands (their replies are
+ * telemetry), USB CDC and UART. Hold BOOTSEL to reflash. For a dashboard
+ * session use 1 and BOOT_BENCH. Keep this a literal 0 or 1 for CMake. */
+#ifndef VMOJI_TELEMETRY
+#define VMOJI_TELEMETRY 0
+#endif
+
 /**
  * 0: production, for a motor (the default). 1: bring-up by hand, for slow,
  * irregular index pulses (a rotor turned by hand, a pencil through the beam;
@@ -26,13 +45,13 @@
 #define ROTATION_HAND_SPIN 0
 #endif
 
-/** 1: play the animations on their own when the rotor spins up (anim/autoshow.h).
+/** BOOT_BENCH only. 1: play the animations on their own when the rotor spins up (anim/autoshow.h).
  * Ignored (off) while ROTATION_HAND_SPIN is 1. */
 #ifndef AUTOSHOW_AT_BOOT
 #define AUTOSHOW_AT_BOOT 1
 #endif
 
-/* What the matrix plays from power-up until the host sends a display command
+/* BOOT_BENCH: what the matrix plays from power-up until the host sends a display command
  * (see commands.h). BOOT_DEMO_NONE boots dark. One of BootDemoId (boot_demo.h). */
 #ifndef VMOJI_BOOT_DEMO
 #define VMOJI_BOOT_DEMO BOOT_DEMO_PIXEL_WALK
@@ -64,7 +83,7 @@
  * column timing inside a slice to match. Check it with the "calib" animation.
  */
 #ifndef GEOMETRY_SPIN_CCW
-#define GEOMETRY_SPIN_CCW 1
+#define GEOMETRY_SPIN_CCW 0
 #endif
 
 /**
@@ -103,6 +122,12 @@
 /** Default: ignore edges within 500 µs of the last accepted edge. */
 #ifndef IR_REFRACTORY_US
 #define IR_REFRACTORY_US 500u
+#endif
+
+/* Production: ignore repeat index edges in the first part of a measured
+ * turn (in sixteenths). ROT_EST_MIN_PERIOD_US also applies during startup. */
+#ifndef ROT_EST_GUARD_SIXTEENTHS
+#define ROT_EST_GUARD_SIXTEENTHS 2u
 #endif
 
 /* Bring-up averaging: 3/4 old, 1/4 new. */
@@ -176,10 +201,10 @@
 /**
  * In the playlist, each animation plays about this long: the whole number of
  * its loops closest to it (at least one, and at least the clip's own `loops`).
- * A 4 s candle plays 4 times (16 s); the 21.6 s alphabet plays once.
+ * A 4 s candle plays 3 times (12 s); the 21.6 s alphabet plays once.
  */
 #ifndef ANIM_PLAYLIST_SLOT_MS
-#define ANIM_PLAYLIST_SLOT_MS 15000u
+#define ANIM_PLAYLIST_SLOT_MS 10000u
 #endif
 
 /** Most animations the firmware loads from the playlist; extra ones are skipped

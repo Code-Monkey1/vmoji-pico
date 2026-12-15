@@ -29,11 +29,16 @@ untested. First install the prerequisites, or open the repo in Zed's
 [dev container](docs/getting-started.md#the-quick-way-a-dev-container) to skip that: see
 [Getting started](docs/getting-started.md).
 
+Before connecting USB, stop the rotor and isolate the RX power output.
+The default build shows a single L on real IR pulses, with telemetry off.
+For the looping show, select `BOOT_PLAYLIST` in [MAGIC_FLAGS.h](vmoji-fw/MAGIC_FLAGS.h).
+See [Bring-up](docs/bring-up.md) for the power sequence and bench settings.
+
 ```bash
 scripts/doctor.sh             # what is missing, and how to install it
 vmoji-fw/scripts/setup-sdk.sh    # Pico SDK (once)
 vmoji-fw/scripts/build.sh        # -> vmoji-fw/build/vmoji.uf2
-vmoji-fw/scripts/flash.sh        # over USB
+vmoji-fw/scripts/flash.sh        # hold BOOTSEL when connecting a telemetry-off board
 ```
 
 No hardware? The dashboard has a built-in simulator:

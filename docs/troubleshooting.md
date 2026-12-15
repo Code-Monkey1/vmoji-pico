@@ -14,7 +14,7 @@ Run `vmoji-fw/scripts/setup-sdk.sh`, which builds one
 **Flashing fails: no device found, or permission denied**
 - Use a data USB cable; some cables only charge.
 - Install the udev rule from [Getting started](getting-started.md#6-access-to-the-board-over-usb).
-- A blank or crashed board can't be rebooted remotely: hold BOOTSEL while plugging it in,
+- With `VMOJI_TELEMETRY` off, or a blank or crashed board, hold BOOTSEL while plugging it in,
   then flash again (or copy the UF2 onto the `RPI-RP2` drive).
 
 **CMake complains about the generator or the cache**
@@ -32,9 +32,12 @@ reopen the project.
 **The desktop says it can't find or mount `RPI-RP2`**
 Harmless. A board in BOOTSEL by button appears as a drive of that name, and the drive goes away when
 it reboots, which can happen before the desktop finishes opening it. `flash.sh` doesn't show the
-drive on a board already running vmoji.
+drive on a running telemetry build that reboots remotely.
 
 ## Serial link and dashboard
+
+The default rotor build has no serial link. For live commands and telemetry, follow
+[USB bench checks](bring-up.md#optional-usb-bench-checks) and rebuild with `VMOJI_TELEMETRY` enabled.
 
 **`Permission denied: '/dev/ttyACM0'`**
 Join the `dialout` group, then log out and back in:

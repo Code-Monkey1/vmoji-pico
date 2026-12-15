@@ -1,10 +1,58 @@
 # Bring-up
 
-A checklist for a freshly flashed or freshly assembled board. Work through it top to
-bottom; each section assumes the previous one passed.
+The assembled display powers up, spins, detects the IR beam and has shown the L while
+spinning. The first test showed two copies on the right and none from behind. The revised L and index filter
+still need a spin test. Brightness is uneven and the LED resistor work is pending.
+No over-current issue was reported in the initial checks.
+
+## Spin test without a cable
+
+**Use one power source at a time.** The Pico routes USB power to VSYS. If the RX
+module is directly connected there, even an unpowered transmitter leaves a possible
+path back into the receiver. Disabling telemetry cannot isolate that path. See the
+[Pico datasheet, §4.5](https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf#page=21).
+
+1. With the rotor stopped and base off, isolate the RX power output from the Pico
+   before connecting USB. Keep it isolated throughout flashing and any bench tests.
+2. In [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h) leave `ROTATION_HAND_SPIN` and
+   `VMOJI_TELEMETRY` at `0`. Pick **one** `VMOJI_BOOT_MODE` from the table below.
+3. [Build and flash](firmware.md#flash) over USB. If the installed firmware has
+   telemetry disabled, hold BOOTSEL while connecting USB.
+4. Unplug USB and remove all cables from the rotor. Reconnect RX power with the
+   base still off. Run on induction alone. The selected content survives this power
+   cycle because it is compiled into the firmware.
+5. Stop and power down before changing builds. Repeat from step 1 for each pattern.
+
+| `VMOJI_BOOT_MODE` | What to check |
+|---|---|
+| `BOOT_L` (default) | From the front and from the back, look for one upright stem on your left, a foot going right towards the axis and one top marker. |
+| `BOOT_INDEX_BAR` | Look for a single plane across the diameter from either side. A second plane suggests a repeat trigger or phase jitter. |
+| `BOOT_CALIB` | Check direction and spacing against the [calibration table](animations.md#first-time-on-the-real-display). |
+| `BOOT_PLAYLIST` | After the LED resistor work, check that the show advances and wraps. Manual test patterns stay out of the loop. |
+
+All four start in real POV, so a stationary display can be dark. Each accepted IR edge
+starts one scan. Without pulses the scan ends and the LEDs go dark. The playlist clock
+continues while stopped. No command or auto-show lock is required.
+
+The LEDs face one way. The L and index bar each use two slices half a turn apart,
+one per viewing side. Both passes use the same physical columns, so each viewer sees
+the L on their own left. The letter can still fade when viewed edge-on.
+
+Two nearby copies **from the same viewpoint** are a different issue. Check
+`BOOT_INDEX_BAR` too. The L uses only the left columns on both passes, so a
+mismatch between left and right columns cannot explain a second L.
+Check for multiple beam crossings or an unstable trigger position. The production
+filter rejects edges closer than `ROT_EST_MIN_PERIOD_US` and, once a turn has been
+measured, within `ROT_EST_GUARD_SIXTEENTHS` sixteenths of the last accepted index.
+A rejected edge leaves the scan and its timing reference alone.
+
+## Optional USB bench checks
+
+Use `VMOJI_BOOT_MODE BOOT_BENCH` and `VMOJI_TELEMETRY 1`. Keep the motor off
+and the RX output isolated as above. These checks are independent of the spin test.
 
 Send commands with `verify_link.py` from `tools/dashboard` (see [Commands](commands.md)).
-In this page, `send X` is short for:
+Throughout the bench checks, `send X` means running the following command.
 
 ```bash
 .venv/bin/python verify_link.py --port /dev/ttyACM0 --command "X"
@@ -14,7 +62,7 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 
 ## 0. Link
 
-1. Power the Pico over USB. With no host attached, the **boot demo** walks every LED
+1. Power the Pico over USB. Before sending display commands, the **boot demo** walks every LED
    alone, row by row, and loops. That shows the board is alive.
 2. `verify_link.py --port /dev/ttyACM0` (no command) must print `PASS`. If not, see
    [Troubleshooting](troubleshooting.md).
@@ -36,8 +84,8 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 1. `send "M sim"`, then `send "V 1"` (the asymmetric L).
 2. `send "?"`: expect `mode=sim`, with `rpm` and `period` at the fixed simulated rate
    (`ROTATION_SIM_RPM` in [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h)).
-3. On a stationary board the slices blur together, but the lit rows should be the bottom
-   ones (the L's foot) plus the top one (a marker voxel). Upside down means the row/height
+3. On a stationary board look for the L on the left with the foot near the bottom
+   and the marker on the top row. Upside down means the row/height
    flip, `geometry_row_to_z()` in [`vmoji-fw/pov/geometry.h`](../vmoji-fw/pov/geometry.h), is wrong for this
    mount.
 4. Optional, with a logic analyzer on a column GPIO: blank, settle
@@ -45,13 +93,13 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
    one turn divided by the steps per turn (`CODEC_WEIGHT_SUM` × `ANGULAR_SLICES`), to within
    a microsecond, and the steps of one turn add up to the turn exactly.
 
-## 3. Real IR sync
+## 3. Real IR sync by hand
 
 The cable carries the data, so the rotor can't spin at speed during these steps. You make the
 index pulses by hand instead, and watch the *Flags* and *Rotor speed* readouts in the dashboard.
 
-Hand pulses are irregular, which the production firmware treats as noise: it ignores a turn
-more than a quarter off the previous ones unless three in a row agree (see
+Hand pulses are irregular. Production firmware filters early repeats and only adopts a
+large speed change after `ROT_EST_OUTLIERS_TO_ADOPT` consecutive outliers (see
 [`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). For this section build with
 `ROTATION_HAND_SPIN` set to 1 (in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), or
 `-DROTATION_HAND_SPIN=1`), and set it back to 0 before spinning the rotor for real. Auto-show
@@ -60,11 +108,10 @@ Send the commands first, then open the dashboard: two programs reading one port 
 each other, and the mode stays set when `send` exits.
 
 1. Wire the IR receiver to **GP13** (`INDEX_IR_GPIO`). The input has an internal pull-up and
-   triggers on the falling edge. Power the IR LED.
+   triggers on the falling edge. Power the IR LED only if you can keep the motor off and RX isolated.
 2. `send "M pov"`, `send "V 1"`.
-3. Make pulses: turn the base slowly by hand (mind the cable), or pass a pencil through the IR
-   beam in a steady rhythm. Each pulse should light `SYNC OK` for a moment and flash the
-   display, whose image means nothing at this speed. No flash at all points to the wiring or
+3. Pass a pencil through the IR beam in a steady rhythm. Each pulse should light
+   `SYNC OK` for a moment and flash the display, whose image means nothing at this speed. No flash at all points to the wiring or
    the beam's alignment. Contact bounce shorter than `IR_REFRACTORY_US` is ignored.
 4. Read the rotor speed, knowing how the firmware treats slow pulses:
    - a pause of more than `ROT_EST_LOSS_PERIODS` periods (at least `ROT_EST_LOSS_MIN_US`)
@@ -78,14 +125,6 @@ each other, and the mode stays set when `send` exits.
    a steady rhythm faster than one pulse a second.
 5. Stop the pulses: within a few periods the display blanks and `SYNC OK` goes out.
 6. The dashboard's *Flags* readout must not show `FIFO OVF` during normal operation.
-
-**At full speed (not tried yet).** You no longer need the cable: the board boots in `static`
-and auto-show switches to pov mode and the animation playlist once the rotor spins steadily
-([Animations](animations.md)). For the first spin, show the calibration still instead: with the
-RX coil already powering the board, send `M pov` and `A calib`, unplug the cable, then spin up
-(any power loss returns the board to auto-show). Check it against the table in
-[Animations: first time on the real display](animations.md#first-time-on-the-real-display):
-the angular direction and the +radius side have not been verified on a spinning rotor yet.
 
 ## 4. Regression checks
 

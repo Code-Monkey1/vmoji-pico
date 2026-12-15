@@ -38,6 +38,51 @@ static void rev(FakePlatformState *st, PovService *svc)
     pov_service_service(svc);
 }
 
+static void test_boot_modes(void)
+{
+    FakePlatformState st;
+    fake_platform_reset(&st);
+    PovPlatform plat = fake_platform_make(&st);
+    PovService svc;
+    AnimClip clips[] = {
+        {.name = "a", .frames = g_frames, .frame_count = 1, .frame_ms = 100, .loops = 1},
+        {.name = "calib", .frames = g_frames, .frame_count = 1, .frame_ms = 100,
+         .loops = 1, .flags = ANIM_FLAG_MANUAL},
+        {.name = "b", .frames = g_frames, .frame_count = 1, .frame_ms = 100, .loops = 1},
+    };
+    pov_service_init(&svc, &plat);
+    pov_service_boot(&svc, BOOT_BENCH);
+    TEST_CHECK_EQ_INT(pov_service_mode(&svc), APP_MODE_STATIC);
+    pov_service_boot(&svc, BOOT_INDEX_BAR);
+    TEST_CHECK_EQ_INT(pov_service_volume_id(&svc), 2);
+    TEST_CHECK_EQ_INT(pov_service_mode(&svc), APP_MODE_POV);
+
+    pov_service_init(&svc, &plat);
+    pov_service_set_clips(&svc, clips, 3);
+    pov_service_boot(&svc, BOOT_CALIB);
+    TEST_CHECK_EQ_INT(pov_service_mode(&svc), APP_MODE_POV);
+    TEST_CHECK_EQ_INT(pov_service_anim_index(&svc), 1);
+    TEST_CHECK_EQ_INT(anim_player_mode(&svc.player), ANIM_PLAY_ONE);
+
+    pov_service_init(&svc, &plat);
+    pov_service_set_clips(&svc, clips, 3);
+    svc.player.slot_ms = 100;
+    pov_service_boot(&svc, BOOT_PLAYLIST);
+    TEST_CHECK_EQ_INT(pov_service_mode(&svc), APP_MODE_POV);
+    TEST_CHECK_EQ_INT(anim_player_mode(&svc.player), ANIM_PLAY_ALL);
+    TEST_CHECK_EQ_INT(pov_service_anim_index(&svc), 0);
+    TEST_CHECK_EQ_INT(st.start_count, 0); /* Wait for a real edge. */
+    TEST_CHECK_EQ_U32(list_word_count(pov_service_list(&svc, svc.display_list)),
+                      volume_codec_col_weight(7));
+    fake_time_set(100000);
+    pov_service_service(&svc);
+    TEST_CHECK_EQ_INT(pov_service_anim_index(&svc), 2);
+    fake_time_set(200000);
+    pov_service_service(&svc);
+    TEST_CHECK_EQ_INT(pov_service_anim_index(&svc), 0);
+    fake_time_reset(0);
+}
+
 int main(void)
 {
     volume_codec_init_pins(kCols, kRows);
@@ -48,6 +93,7 @@ int main(void)
     AnimClip clips[1] = {{.frames = g_frames, .frame_count = 2, .frame_ms = 100, .loops = 1,
                           .name = "two"}};
 
+    test_boot_modes();
     FakePlatformState st;
     fake_platform_reset(&st);
     PovPlatform plat = fake_platform_make(&st);

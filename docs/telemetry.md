@@ -1,6 +1,11 @@
 # Telemetry
 
-The firmware streams binary telemetry on USB and UART0 at the same time. The format is
+Set `VMOJI_TELEMETRY` to `1` in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h)
+for bench measurements. At `0` the firmware omits the emitter, temperature sensor
+sampling, command handling, UART link and USB CDC. Reflash with BOOTSEL.
+See [Bring-up](bring-up.md) before connecting USB.
+
+When enabled the firmware streams binary telemetry on USB and UART0 at the same time. The format is
 defined once in C++ ([`vmoji-fw/link/telemetry_frame.h`](../vmoji-fw/link/telemetry_frame.h)) and
 re-implemented in Python for the dashboard
 ([`tools/dashboard/protocol.py`](../tools/dashboard/protocol.py)).

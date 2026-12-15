@@ -14,6 +14,9 @@ All commands below run from `tools/dashboard`.
 
 ## Run
 
+For live data use the [USB bench build](bring-up.md#optional-usb-bench-checks)
+with `VMOJI_TELEMETRY` enabled. Simulation and replay work without a board.
+
 ```bash
 .venv/bin/python app.py                       # find a board; fall back to the simulator
 .venv/bin/python app.py --sim                 # simulator, no hardware

@@ -1,5 +1,9 @@
 # Commands
 
+Commands require `VMOJI_TELEMETRY 1` because replies use the telemetry stream.
+Use `BOOT_BENCH` for USB testing. For a spinning display select the content
+[at build time](bring-up.md#spin-test-without-a-cable).
+
 The board accepts short ASCII command lines on USB and on UART0. Each line is one letter,
 optionally followed by arguments, ending in `\n` (`\r` is ignored). The grammar is defined
 in [`vmoji-fw/link/commands.h`](../vmoji-fw/link/commands.h), which wins if this page ever disagrees.

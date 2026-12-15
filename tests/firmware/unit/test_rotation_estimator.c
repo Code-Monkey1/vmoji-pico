@@ -19,9 +19,11 @@ int main(void)
     TEST_CHECK_EQ_U32(e.period_us, 60000u);
     TEST_CHECK_EQ_U32(rotation_estimator_rpm(&e), 1000u);
 
-    /* Bounce < 5 ms ignored for EMA but still counts edge. */
+    /* Bounce < 5 ms ignored for EMA and no longer counts as an edge. */
     uint32_t before = e.period_us;
-    rotation_estimator_note_edge(&e, e.last_edge_us + 1000ull);
+    TEST_CHECK(!rotation_estimator_note_edge(&e, e.last_edge_us + 1000ull));
+    TEST_CHECK_EQ_U32(e.rev_count, 2);
+    TEST_CHECK_EQ_U32(e.last_edge_us, 1060000u);
     TEST_CHECK_EQ_U32(e.period_us, before);
 
     /* Sync loss */
@@ -80,7 +82,7 @@ int main(void)
     rotation_estimator_reset(&fast, ROTATION_SIM_PERIOD_US);
     rotation_estimator_note_edge(&fast, 4000000ull);
     rotation_estimator_note_edge(&fast, 4000000ull + 1000ull);
-    rotation_estimator_note_edge(&fast, 4000000ull + 1000ull + 25000ull);
+    rotation_estimator_note_edge(&fast, 4000000ull + 25000ull);
     TEST_CHECK_EQ_U32(fast.period_us, 25000u);
     /* A 300 ms dropout at speed. Production: the gap is not a period; the
      * first edge after the loss only re-arms, the next period seeds afresh. */

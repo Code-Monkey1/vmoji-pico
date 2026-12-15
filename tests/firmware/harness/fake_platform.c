@@ -32,11 +32,6 @@ static void fake_signal_stop(void)
     g_st->stop_count++;
 }
 
-static void fake_note_scan(void)
-{
-    g_st->note_scan_count++;
-}
-
 static void fake_sync_reset(void)
 {
     g_st->pending_rev = false;
@@ -69,7 +64,9 @@ static bool fake_sync_take_rev(RotationSnapshot *out)
             return false;
         }
         g_st->edge_pending = false;
-        rotation_estimator_note_edge(&g_st->est, g_st->edge_us);
+        if (!rotation_estimator_note_edge(&g_st->est, g_st->edge_us)) {
+            return false;
+        }
         g_st->sync_lost_pending = false;
         g_st->snapshot = rotation_estimator_snapshot(&g_st->est);
         if (out) {
@@ -132,7 +129,6 @@ PovPlatform fake_platform_make(FakePlatformState *st)
         .blank = fake_blank,
         .signal_start = fake_signal_start,
         .signal_stop = fake_signal_stop,
-        .note_scan = fake_note_scan,
         .sync_reset = fake_sync_reset,
         .sync_set_sim = fake_sync_set_sim,
         .sync_service = fake_sync_service,

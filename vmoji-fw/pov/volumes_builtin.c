@@ -2,8 +2,6 @@
 
 #include "geometry.h"
 
-#include <string.h>
-
 /* Shapes are laid out in degrees so they keep their size at any ANGULAR_SLICES. */
 static int slice_at_deg(int deg)
 {
@@ -34,24 +32,30 @@ static void draw_wireframe_cube(VolumeFrame *frame)
     }
 }
 
+/* The LEDs face the opposite viewer half a turn later. Keep the same
+ * physical columns so each viewer sees column zero on their own left.
+ * Only for flat signs: 3D content already samples both sides of the axis. */
+static void repeat_for_back(VolumeFrame *frame)
+{
+    frame->slice[slice_at_deg(180)] = frame->slice[0];
+}
+
 static void draw_asymmetric_l(VolumeFrame *frame)
 {
     volume_clear(frame);
-    /* Vertical stem near θ=0, only on the +radius side (orientation cue).
+    /* Vertical stem at θ=0, only on the left (−radius) side (orientation cue).
      * Upright means: foot along the bottom, lone marker voxel at the top. */
     for (int z = 1; z <= 6; z++) {
-        for (int theta = 0; theta < slice_at_deg(15); theta++) {
-            volume_set(frame, theta, geometry_radius_to_col_pos(3), z, true);
-        }
+        volume_set(frame, 0, geometry_radius_to_col_neg(3), z, true);
     }
-    /* Foot of the L along +θ at the bottom (z=1), still +radius only: a
-     * quarter turn long. */
-    for (int theta = 0; theta < slice_at_deg(90); theta++) {
-        volume_set(frame, theta, geometry_radius_to_col_pos(3), 1, true);
-        volume_set(frame, theta, geometry_radius_to_col_pos(2), 1, true);
+    /* Foot of the L at the bottom (z=1), still −radius only. Read left to
+     * right towards the axis, all in one slice instead of a quarter turn. */
+    for (int r = 1; r <= 3; r++) {
+        volume_set(frame, 0, geometry_radius_to_col_neg(r), 1, true);
     }
     /* Small tip marker at the top (z=7) so up/down is obvious if inverted. */
-    volume_set(frame, 0, geometry_radius_to_col_pos(4), 7, true);
+    volume_set(frame, 0, geometry_radius_to_col_neg(4), 7, true);
+    repeat_for_back(frame);
 }
 
 static void draw_index_bar(VolumeFrame *frame)
@@ -62,6 +66,7 @@ static void draw_index_bar(VolumeFrame *frame)
             volume_set_radius(frame, 0, r, z, true);
         }
     }
+    repeat_for_back(frame);
 }
 
 void volumes_builtin_draw(int id, VolumeFrame *frame)

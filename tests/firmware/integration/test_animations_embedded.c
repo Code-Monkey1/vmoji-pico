@@ -34,7 +34,7 @@ int main(void)
         VolumeFrame frame;
         int lit = 0;
         for (uint32_t f = 0; f < clip->frame_count; f++) {
-            animation_decode_frame(clip, f, true, &frame);
+            animation_decode_frame(clip, f, GEOMETRY_SPIN_CCW, &frame);
             for (int k = 0; k < ANGULAR_SLICES; k++) {
                 for (int r = 0; r < NB_ROW; r++) {
                     for (int c = 0; c < NB_COL; c++) {

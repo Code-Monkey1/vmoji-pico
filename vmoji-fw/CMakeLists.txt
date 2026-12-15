@@ -39,9 +39,6 @@ set(VMOJI_SOURCES
     main.c
     display/matrix.c
     display/boot_demo.c
-    link/uart_link.c
-    link/commands.c
-    link/telemetry.cpp
     pov/volume.c
     pov/volume_codec.c
     pov/volumes_builtin.c
@@ -57,7 +54,33 @@ set(VMOJI_SOURCES
     anim/autoshow.c
     anim/animation_table.c
     )
+# The SDK decides which stdio drivers to compile at configure time. Re-run
+# CMake when the header changes, so one switch removes both USB and the link.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/MAGIC_FLAGS.h")
+if(NOT DEFINED VMOJI_TELEMETRY)
+    file(STRINGS MAGIC_FLAGS.h link_flag REGEX "^#define +VMOJI_TELEMETRY +")
+    string(REGEX MATCH "^#define +VMOJI_TELEMETRY +([01]) *($|//|/[*])" match "${link_flag}")
+    set(VMOJI_TELEMETRY "${CMAKE_MATCH_1}")
+endif()
+if(NOT VMOJI_TELEMETRY MATCHES "^[01]$")
+    message(FATAL_ERROR "VMOJI_TELEMETRY must be 0 or 1")
+endif()
+if(VMOJI_TELEMETRY)
+    list(APPEND VMOJI_SOURCES
+        link/host_link.c
+        link/uart_link.c
+        link/commands.c
+        link/telemetry.cpp
+    )
+endif()
 add_executable(vmoji ${VMOJI_SOURCES})
+# Optional -D overrides for separate bench and rotor build directories.
+foreach(flag VMOJI_TELEMETRY VMOJI_BOOT_MODE ROTATION_HAND_SPIN)
+    if(DEFINED ${flag})
+        target_compile_definitions(vmoji PRIVATE ${flag}=${${flag}})
+    endif()
+endforeach()
 
 # Sources include each other's headers by bare name ("volume.h"), so every area
 # folder is on the include path. MAGIC_FLAGS.h sits at the top.
@@ -114,18 +137,20 @@ target_include_directories(vmoji PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/vmoji_gener
 target_link_libraries(vmoji
     pico_stdlib
     pico_multicore
-    hardware_adc
     hardware_watchdog
     hardware_dma
     hardware_irq
-    pico_unique_id
 )
+
+if(VMOJI_TELEMETRY)
+    target_link_libraries(vmoji hardware_adc pico_unique_id)
+endif()
 
 if (PICO_CYW43_SUPPORTED)
     target_link_libraries(vmoji pico_cyw43_arch_none)
 endif()
 
-pico_enable_stdio_usb(vmoji 1)
+pico_enable_stdio_usb(vmoji ${VMOJI_TELEMETRY})
 pico_enable_stdio_uart(vmoji 0)
 
 # The USB CDC write blocks while the host is not draining the endpoint. The SDK

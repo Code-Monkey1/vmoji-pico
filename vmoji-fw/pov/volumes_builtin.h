@@ -9,7 +9,7 @@ extern "C" {
 
 #define BUILTIN_VOLUME_COUNT 3
 
-/** 0 wireframe cube, 1 asymmetric L, 2 index bar at θ=0. */
+/** 0 wireframe cube, 1 asymmetric L, 2 index bar at θ=0 and half a turn later. */
 void volumes_builtin_draw(int id, VolumeFrame *frame);
 
 const char *volumes_builtin_name(int id);
