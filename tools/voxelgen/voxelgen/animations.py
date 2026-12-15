@@ -23,8 +23,8 @@ import numpy as np
 
 from . import font, sdf
 from .geometry import DisplayGeometry
-from .sample import FINE, Quality, cylindrical
-from .scenes import TAU, Spec, card, from_field
+from .sample import cylindrical
+from .scenes import TAU, Spec, from_field, readable_card
 from .volume import shell
 
 REGISTRY: dict[str, Callable[[], Spec]] = {}
@@ -268,8 +268,8 @@ def marquee() -> Spec:
     """Text scrolling across a card, like a classic 8 x 8 sign, in mid-air.
 
     The card stays still (facing the 90 and 270 degree directions), because
-    a flat picture only reads when the LEDs face you; from behind the text is
-    mirrored. Text on the outer surface of the cylinder (``scenes.wrap``)
+    a flat picture only reads when the LEDs face you. The return pass keeps
+    the text from looking mirrored. Text on the outer surface of the cylinder (``scenes.wrap``)
     looks tempting but the LEDs always see that surface edge on.
     """
     image = font.text_bitmap(TICKER_TEXT)
@@ -277,8 +277,7 @@ def marquee() -> Spec:
 
     def make(geometry: DisplayGeometry, i: int) -> np.ndarray:
         cols = np.arange(i, i + geometry.cols) % image.shape[1]
-        field = card(image[:, cols], geometry, angle_deg=0.0, top_row=1)
-        return _render_field(geometry, field, 0.0)
+        return readable_card(image[:, cols], geometry, angle_deg=0.0, top_row=1)
 
     return Spec("marquee", f"Scrolling text: {TICKER_TEXT.strip()}", image.shape[1],
                 frame_ms, make)
@@ -293,13 +292,12 @@ def alphabet() -> Spec:
     frame_ms = 100
     per_glyph = 6
     # Five whole turns over the loop (about one per 7 glyphs): a fractional
-    # count would make the card jump, and flip the side it reads from, at the seam.
+    # count could make the card jump at the seam. Both sides now read correctly.
     turn_deg_per_frame = 5 * 360.0 / (per_glyph * len(ALPHABET))
 
     def make(geometry: DisplayGeometry, i: int) -> np.ndarray:
         ch = ALPHABET[(i // per_glyph) % len(ALPHABET)]
-        field = card(font.glyph(ch), geometry, angle_deg=i * turn_deg_per_frame, top_row=1)
-        return _render_field(geometry, field, 0.0)
+        return readable_card(font.glyph(ch), geometry, i * turn_deg_per_frame, top_row=1)
 
     return Spec("alphabet", "A to Z and 0 to 9 on a turning card",
                 per_glyph * len(ALPHABET), frame_ms, make)
@@ -314,8 +312,7 @@ def smiley() -> Spec:
 
     def make(geometry: DisplayGeometry, i: int) -> np.ndarray:
         winking = (i % 48) in range(30, 38)
-        field = card(wink if winking else smile, geometry, angle_deg=i * 360.0 / 48)
-        return _render_field(geometry, field, 0.0)
+        return readable_card(wink if winking else smile, geometry, angle_deg=i * 360.0 / 48)
 
     return Spec("smiley", "Winking smiley on a turning card", frames, frame_ms, make)
 
@@ -502,18 +499,6 @@ def globe() -> Spec:
     return Spec("globe", "Wire globe, turning", frames, frame_ms,
                 from_field(field, frame_ms=frame_ms, threshold=0.4, post=None))
 
-
-def _render_field(geometry: DisplayGeometry, field, t: float,
-                  quality: Quality = FINE, threshold: float = 0.5) -> np.ndarray:
-    from .sample import Sampler
-
-    sampler = _SAMPLERS.get((geometry, quality))
-    if sampler is None:
-        sampler = _SAMPLERS[(geometry, quality)] = Sampler(geometry, quality)
-    return sampler.frame(field, t, threshold)
-
-
-_SAMPLERS: dict = {}
 
 # Kept importable for user scripts that build their own shelled solids.
 __all__ = ["REGISTRY", "get", "register", "shell"]

@@ -9,18 +9,20 @@ Two ways to show a flat picture (text, a sprite) on this display:
 * ``card``: on a vertical plane through the axis, the matrix's own shape (8
   columns across the diameter, 8 rows). It is crisp because each column of the
   picture is one column of LEDs, but only lit while the rotor passes the card's
-  angle, so turn it (``angle`` over time) for people standing around.
+  angle, so turn it (``angle`` over time) for people standing around. Use
+  ``readable_card`` to print the picture in reading order on both faces.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 
 from .geometry import DisplayGeometry
-from .sample import NORMAL, Field, Quality, Sampler, cylindrical
+from .sample import FINE, NORMAL, Field, Quality, Sampler, cylindrical
 from .volume import Animation
 
 TAU = 2.0 * np.pi
@@ -78,8 +80,8 @@ def card(image: np.ndarray, geometry: DisplayGeometry, angle_deg: float = 0.0,
     """A field that shows ``image`` on a vertical plane through the axis.
 
     The plane contains the direction ``angle_deg``. The picture is centred
-    across the diameter and reads correctly from the side the rotor reaches a
-    quarter turn later (mirrored from the other side).
+    across the diameter and reads correctly from angle_deg + 90 degrees
+    (mirrored from the other side, like a transparent sheet).
 
     ``thickness`` is the card's thickness in scene units, the same at every
     radius. The default is the arc of one slice at the outer column. A
@@ -107,6 +109,28 @@ def card(image: np.ndarray, geometry: DisplayGeometry, angle_deg: float = 0.0,
         return image_lookup(image, u, v) & on_card
 
     return field
+
+
+@lru_cache(maxsize=4)
+def _card_sampler(geometry: DisplayGeometry) -> Sampler:
+    return Sampler(geometry, FINE)
+
+
+def readable_card(image: np.ndarray, geometry: DisplayGeometry, angle_deg: float = 0.0,
+                  top_row: int = 0) -> np.ndarray:
+    """A frame with the same left-to-right image for both opposing viewers.
+
+    Sample the plane for thickness and column timing. Apply the artwork in
+    physical LED order instead of world coordinates: when the matrix turns
+    around, column zero is on the new viewer's left again. A 3D field alone
+    cannot distinguish two visits to the same point from opposite directions.
+    """
+    solid = np.ones((geometry.rows, geometry.cols), dtype=bool)
+    plane = _card_sampler(geometry).frame(card(solid, geometry, angle_deg))
+    col, z = np.indices((geometry.cols, geometry.rows))
+    u = col - (geometry.cols - image.shape[1]) // 2
+    v = geometry.rows - 1 - z - top_row
+    return plane & image_lookup(image, u, v)
 
 
 @dataclass

@@ -41,6 +41,14 @@ def test_animations_loop_smoothly(built):
         assert seam <= 3 * step + 0.01, (name, seam, step)
 
 
+def test_signs_keep_physical_columns_on_the_return_pass(built):
+    g, anims = built
+    half = g.slices // 2
+    for name in ("alphabet", "marquee", "smiley"):
+        f = anims[name].frames
+        assert np.array_equal(f[:, :half], f[:, half:]), name
+
+
 def test_calib_is_asymmetric(built):
     _, anims = built
     f = anims["calib"].frames[0]

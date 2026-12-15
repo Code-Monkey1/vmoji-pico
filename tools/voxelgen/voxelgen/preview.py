@@ -9,7 +9,7 @@ records, which is also what the eye integrates.
 The LEDs are on one face of the matrix, and they light mostly straight ahead.
 So you see a voxel well when the matrix faces you as it passes it, poorly when
 the matrix is edge on, and not at all from behind (the other half of the turn
-lights the same point facing the other way). ``single_sided`` models that with
+lights 3D points facing the other way). ``single_sided`` models that with
 a cosine falloff (``view_exponent``). Its consequences shape good content:
 
 * Points on the line of sight through the axis are lit only while the matrix
@@ -20,8 +20,9 @@ a cosine falloff (``view_exponent``). Its consequences shape good content:
 * There is no top view on the real display (the LEDs never face up); the top
   view here ignores the falloff and is a map for checking content.
 
-Which face carries the LEDs only mirrors which pass you see, so it is not a
-parameter.
+Which face carries the LEDs determines which pass you see. The physical
+column order fixes that choice: looking at the LEDs, column zero is on the
+left. This matters for signs with different artwork on the two passes.
 
 Outputs: one view as a PIL image, a GIF of an animation, a contact sheet of a
 few frames from several angles, and a "slices" sheet that shows the raw 8 x 8
@@ -85,7 +86,8 @@ class Viewer:
         self._gain = 0.55
         if single_sided:
             # The matrix normal at rotor angle theta, the same for every column.
-            nx, ny = -np.sin(theta), np.cos(theta)
+            # At theta zero column 7 is at +x, on the right as seen from -y.
+            nx, ny = np.sin(theta), -np.cos(theta)
             facing = np.maximum(nx * to_viewer[0] + ny * to_viewer[1], 0.0) ** view_exponent
             energy = energy * facing[:, :, None]
             self._gain *= 2.0  # each point is seen on one pass instead of two

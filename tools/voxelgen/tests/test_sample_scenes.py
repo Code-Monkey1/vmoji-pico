@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from voxelgen import font, sdf
+from voxelgen import font, preview, sdf
 from voxelgen.sample import DRAFT, NORMAL, Sampler
-from voxelgen.scenes import card, image_lookup, wrap
+from voxelgen.scenes import card, image_lookup, readable_card, wrap
 
 
 def test_everything_and_nothing(small):
@@ -55,6 +55,24 @@ def test_card_puts_picture_columns_on_led_columns(geom):
     assert f[47, 7].all() and f[24, 0].all()
     assert set(lit_slices) <= {0, 47, 24, 23}
     assert f.sum() <= 2 * 2 * 8
+
+
+def test_readable_card_shows_one_left_hand_l_from_either_side(geom):
+    glyph = font.glyph("L")
+    expected = np.zeros((8, 8), bool)
+    expected[1:, 1:6] = glyph
+    for ccw in (True, False):
+        g = geom.with_(spin_ccw=ccw)
+        for angle in (0, 37):
+            frame = readable_card(glyph, g, angle, top_row=1)
+            assert np.array_equal(frame[:24], frame[24:])
+            assert np.array_equal(frame.any(axis=0).T[::-1], expected)
+            for azimuth in (angle + 90, angle + 270):
+                view = preview.Viewer(g, azimuth, elevation=0, size=96)
+                # The stem should be on the left in both views. Ignore the
+                # bottom rows where the foot extends to the right.
+                red = np.asarray(view.render(frame))[20:60, :, 0]
+                assert red[:, :48].max() > red[:, 48:].max()
 
 
 def test_card_is_as_thick_at_the_middle_as_at_the_edge(geom):
