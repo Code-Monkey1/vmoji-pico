@@ -43,11 +43,20 @@ void rotation_estimator_set_sim(RotationEstimator *e, bool sim,
     }
 }
 
-void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)
+bool rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)
 {
     if (e->last_edge_us != 0) {
-        uint32_t sample = (uint32_t)(now_us - e->last_edge_us);
-        if (sample >= ROT_EST_MIN_PERIOD_US && sample <= ROT_EST_MAX_PERIOD_US) {
+        uint64_t elapsed = now_us - e->last_edge_us;
+        /* A second falling edge a few degrees later used to draw slice zero
+         * twice even when the period estimator ignored the short sample.
+         * Keep the original edge for both timing and the next measurement. */
+        if (!e->hand_spin && !e->sim &&
+            (elapsed < ROT_EST_MIN_PERIOD_US ||
+             (e->seeded && elapsed < e->period_us * ROT_EST_GUARD_SIXTEENTHS / 16u))) {
+            return false;
+        }
+        if (elapsed >= ROT_EST_MIN_PERIOD_US && elapsed <= ROT_EST_MAX_PERIOD_US) {
+            uint32_t sample = (uint32_t)elapsed;
             /* The first real sample replaces the default. Averaging it in left
              * the estimate (and so the image's angular scale) wrong for about
              * ten revolutions after every mode change: at 1400 RPM the first
@@ -78,6 +87,7 @@ void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)
     e->last_edge_us = now_us;
     e->rev_count++;
     e->sync_ok = true;
+    return true;
 }
 
 uint32_t rotation_estimator_loss_timeout_us(const RotationEstimator *e)

@@ -9,9 +9,11 @@
 //
 // Two behaviours, chosen at build time by ROTATION_HAND_SPIN (MAGIC_FLAGS.h):
 //
-// * Production (0, the default): built for a motor. A sample more than a
-//   quarter away from the estimate is a glitch (a missed or doubled IR pulse:
-//   a rotor can't change speed that much in one turn) and is ignored, unless
+// * Production (0, the default): built for a motor. Very early repeat edges
+//   are discarded entirely, including for phase and revolution count. Of
+//   the remaining edges, a sample more than a quarter away from the estimate
+//   is a glitch (a missed or doubled IR pulse: a rotor can't change speed
+//   that much in one turn) and ignored for period estimation unless
 //   ROT_EST_OUTLIERS_TO_ADOPT of them come in a row, which means the estimate
 //   is what is wrong. Normal samples are averaged half and half, so a motor
 //   speeding up or slowing down is tracked within a turn or two. After a sync
@@ -58,8 +60,9 @@ void rotation_estimator_reset(RotationEstimator *e, uint32_t default_period_us);
 void rotation_estimator_set_sim(RotationEstimator *e, bool sim,
                                uint32_t default_period_us);
 
-/** Record an index edge at now_us. Updates EMA when the sample is in range. */
-void rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us);
+/** Record an index edge at now_us. Updates EMA when the sample is in range.
+ * False for a repeat edge: don't restart the scan or move the phase anchor. */
+bool rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us);
 
 /**
  * If sync was ok and now_us is past the loss window since last edge, clear

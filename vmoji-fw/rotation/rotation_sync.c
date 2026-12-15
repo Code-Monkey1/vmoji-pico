@@ -25,7 +25,8 @@ static void gpio_irq_handler(uint gpio, uint32_t events)
         return;
     }
     uint64_t now = time_us_64();
-    if (!ir_accept_edge(g_last_accepted_edge_us, now, IR_REFRACTORY_US)) {
+    /* Keep the first timestamp if a repeat arrives during a bake. */
+    if (g_irq_pending || !ir_accept_edge(g_last_accepted_edge_us, now, IR_REFRACTORY_US)) {
         return;
     }
     g_last_accepted_edge_us = now;
@@ -105,7 +106,9 @@ bool rotation_sync_take_rev(RotationSnapshot *out)
     g_irq_pending = false;
     restore_interrupts(ints);
 
-    rotation_estimator_note_edge(&g_est, edge);
+    if (!rotation_estimator_note_edge(&g_est, edge)) {
+        return false;
+    }
     g_sync_lost_pending = false;
 
     if (out) {
