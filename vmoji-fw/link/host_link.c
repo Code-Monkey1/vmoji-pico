@@ -34,6 +34,7 @@ static void drain_uart_input(void)
     }
 }
 
+#if VMOJI_USB
 /** USB CDC (/dev/ttyACM0): the same command lines as UART0. */
 static void drain_stdio_input(void)
 {
@@ -49,6 +50,7 @@ static void drain_stdio_input(void)
         commands_feed_byte((uint8_t)c);
     }
 }
+#endif
 
 static void update_pov_telemetry(void)
 {
@@ -86,7 +88,6 @@ static bool fifo_ovf_logged;
 
 void host_link_init(void)
 {
-    stdio_init_all();
     uart_link_init();
     telemetry_init();
     commands_init_default();
@@ -103,7 +104,9 @@ bool host_link_paused(void)
 void host_link_poll(void)
 {
     drain_uart_input();
+#if VMOJI_USB
     drain_stdio_input();
+#endif
 }
 
 void host_link_note_scan(void)

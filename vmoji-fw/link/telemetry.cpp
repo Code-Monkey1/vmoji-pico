@@ -7,7 +7,7 @@
 //    accumulated with a handful of integer operations per scan and only
 //    serialised once per reporting interval.
 //  - No dynamic allocation and no floating point in the per-scan path.
-//  - Frames go to both USB CDC and UART0, so the dashboard works whether the
+//  - Frames go to UART0 and, when enabled, USB CDC, so the dashboard works whether the
 //    board is on /dev/ttyACM0 or behind a TTL adapter on GP0/GP1.
 //  - Emitting a frame must not block the scan loop. Both links are fed through
 //    ring buffers: UART0 drains under its TX interrupt, USB drains in bounded
@@ -26,8 +26,10 @@
 #include "hardware/irq.h"
 #include "hardware/sync.h"
 #include "hardware/uart.h"
+#if VMOJI_USB
 #include "pico/stdio.h"
 #include "pico/stdio_usb.h"
+#endif
 #include "pico/time.h"
 #include "pico/unique_id.h"
 
@@ -61,10 +63,12 @@ constexpr std::uint8_t kTempAdcInput = 4u;  // RP2040 on-die temperature sensor
 constexpr std::size_t kTxRingSize = 1024u;
 constexpr std::size_t kTxRingMask = kTxRingSize - 1u;
 
+#if VMOJI_USB
 // How much to hand to the USB stack per pump. The main loop runs hundreds of
 // times a second, so this is ample throughput while bounding the time any one
 // call can spend inside the CDC write.
 constexpr std::size_t kUsbChunk = 128u;
+#endif
 
 /**
  * Single-producer, single-consumer byte ring.
@@ -118,7 +122,9 @@ private:
 };
 
 TxRing g_uart_tx;
+#if VMOJI_USB
 TxRing g_usb_tx;
+#endif
 
 struct IntervalStats {
     std::uint32_t count;
@@ -215,6 +221,7 @@ void write_bytes(const std::uint8_t *data, std::size_t size) {
         count_drop(g.tx_dropped_uart);
     }
 
+#if VMOJI_USB
     // With no USB host attached there is nothing to fall behind, so bytes are
     // discarded without counting them. Counting them would light TX_DROP
     // permanently on any UART-only setup and make the flag mean nothing.
@@ -223,6 +230,7 @@ void write_bytes(const std::uint8_t *data, std::size_t size) {
             count_drop(g.tx_dropped_usb);
         }
     }
+#endif
 
     uart_tx_kick();
 }
@@ -231,6 +239,7 @@ void write_bytes(const std::uint8_t *data, std::size_t size) {
 void pump_links() {
     uart_tx_kick();
 
+#if VMOJI_USB
     if (g_usb_tx.empty()) {
         return;
     }
@@ -260,6 +269,7 @@ void pump_links() {
         stdio_put_string(reinterpret_cast<const char *>(chunk),
                          static_cast<int>(count), false, false);
     }
+#endif
 }
 
 void send(vmoji::MsgId id, const void *payload, std::size_t payload_size) {
@@ -348,7 +358,9 @@ void telemetry_init(void) {
     g.interval.reset();
     g.row_dwell_us = MATRIX_ROW_DWELL_US;
     g_uart_tx.reset();
+#if VMOJI_USB
     g_usb_tx.reset();
+#endif
 
     adc_init();
     adc_set_temp_sensor_enabled(true);

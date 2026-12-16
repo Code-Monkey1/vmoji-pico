@@ -38,7 +38,7 @@ See [Bring-up](docs/bring-up.md) for the power sequence and bench settings.
 scripts/doctor.sh             # what is missing, and how to install it
 vmoji-fw/scripts/setup-sdk.sh    # Pico SDK (once)
 vmoji-fw/scripts/build.sh        # -> vmoji-fw/build/vmoji.uf2
-vmoji-fw/scripts/flash.sh        # hold BOOTSEL when connecting a telemetry-off board
+vmoji-fw/scripts/flash.sh        # hold BOOTSEL when connecting a USB-disabled board
 ```
 
 No hardware? The dashboard has a built-in simulator:

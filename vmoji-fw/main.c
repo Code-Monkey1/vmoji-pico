@@ -60,6 +60,9 @@ int main(void)
     pov_runtime_init();
     pov_runtime_start_core1();
 
+#if VMOJI_USB
+    stdio_init_all();  // Keep picotool reboot available independently of the bench link.
+#endif
     host_link_init();
     if (VMOJI_BOOT_MODE == BOOT_BENCH) {
         boot_demo_start(kBootDemo, &kBootDemoDisplay, time_us_64());

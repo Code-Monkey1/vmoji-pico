@@ -33,8 +33,10 @@ vmoji-fw/scripts/flash.sh
 ```
 
 This loads the UF2 with the `picotool` from `setup-sdk.sh` and starts it. A board that is
-running a telemetry-enabled build can reboot into its bootloader automatically.
-**Hold BOOTSEL while plugging in USB** if the installed firmware has `VMOJI_TELEMETRY`
+running the default build can reboot into its bootloader automatically.
+`VMOJI_USB` keeps this available even with telemetry off. Disable it to omit
+the USB stack entirely. Telemetry then uses UART0 only if enabled.
+**Hold BOOTSEL while plugging in USB** if the installed firmware has `VMOJI_USB`
 off or the board is blank or crashed. Without picotool, hold BOOTSEL while plugging in and
 copy `vmoji-fw/build/vmoji.uf2` onto the `RPI-RP2` drive that appears. That drive only shows up for
 the button: the reboot `flash.sh` triggers hides it, so the desktop doesn't try to mount it.
@@ -70,9 +72,10 @@ Edit [`vmoji-fw/MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h) and rebuild. The defa
 `BOOT_PLAYLIST`. For the dashboard choose `BOOT_BENCH` and set `VMOJI_TELEMETRY` to
 `1`. The [spin test](bring-up.md#spin-test-without-a-cable) lists all choices.
 
-CMake also accepts `-DVMOJI_BOOT_MODE=...`, `-DVMOJI_TELEMETRY=0` or `1`, and
+CMake also accepts `-DVMOJI_BOOT_MODE=...`, `-DVMOJI_TELEMETRY=0` or `1`,
+`-DVMOJI_USB=0` or `1`, and
 `-DROTATION_HAND_SPIN=...`. These overrides persist in that build directory and
-take precedence over the header. CMake reads the telemetry switch on configuration
+take precedence over the header. CMake reads both switches on configuration
 and reconfigures when the header changes.
 
 The same header holds the bring-up versus production switch

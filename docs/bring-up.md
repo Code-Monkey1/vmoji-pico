@@ -22,6 +22,7 @@ path back into the receiver. Disabling telemetry cannot isolate that path. See t
    `VMOJI_TELEMETRY` at `0`. Pick **one** `VMOJI_BOOT_MODE` from the table below.
 3. [Build and flash](firmware.md#flash) over USB. If the installed firmware has
    telemetry disabled, hold BOOTSEL while connecting USB.
+   `VMOJI_USB` disabled, hold BOOTSEL while connecting USB.
 4. Unplug USB and remove all cables from the rotor. Reconnect RX power with the
    base still off. Run on induction alone. The selected content survives this power
    cycle because it is compiled into the firmware.

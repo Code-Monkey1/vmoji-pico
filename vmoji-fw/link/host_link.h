@@ -1,5 +1,5 @@
-// Core 0's optional bench interface. No link objects or SDK USB stack in a
-// standalone build. Keep the switch here, away from the timing paths.
+// Core 0's optional bench interface. No link objects in a telemetry-free
+// build. Keep the switch here, away from the timing paths.
 #ifndef VMOJI_HOST_LINK_H
 #define VMOJI_HOST_LINK_H
 

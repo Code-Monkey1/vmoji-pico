@@ -123,8 +123,9 @@ flowchart LR
 ### Talking to a host
 
 [`host_link.c`](../vmoji-fw/link/host_link.c) handles bench input and reporting.
-With `VMOJI_TELEMETRY` off, CMake omits the whole link and USB CDC driver.
-When enabled, USB (CDC serial) and UART0 carry the same traffic.
+With `VMOJI_TELEMETRY` off, CMake omits command handling, telemetry and UART0.
+`VMOJI_USB` enables USB CDC for automatic flashing. When both switches are on,
+USB and UART0 carry the same traffic.
 
 - **Commands** go to the board as short text lines, so you can type them by hand:
   [Commands](commands.md).

@@ -2,7 +2,8 @@
 
 Set `VMOJI_TELEMETRY` to `1` in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h)
 for bench measurements. At `0` the firmware omits the emitter, temperature sensor
-sampling, command handling, UART link and USB CDC. Reflash with BOOTSEL.
+sampling, command handling and the UART link. `VMOJI_USB` independently enables
+USB CDC for flashing and, when telemetry is enabled, dashboard traffic.
 See [Bring-up](bring-up.md) before connecting USB.
 
 When enabled the firmware streams binary telemetry on USB and UART0 at the same time. The format is

@@ -55,17 +55,19 @@ set(VMOJI_SOURCES
     anim/animation_table.c
     )
 # The SDK decides which stdio drivers to compile at configure time. Re-run
-# CMake when the header changes, so one switch removes both USB and the link.
+# CMake when the header changes, so the USB driver and link sources follow their switches.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/MAGIC_FLAGS.h")
-if(NOT DEFINED VMOJI_TELEMETRY)
-    file(STRINGS MAGIC_FLAGS.h link_flag REGEX "^#define +VMOJI_TELEMETRY +")
-    string(REGEX MATCH "^#define +VMOJI_TELEMETRY +([01]) *($|//|/[*])" match "${link_flag}")
-    set(VMOJI_TELEMETRY "${CMAKE_MATCH_1}")
-endif()
-if(NOT VMOJI_TELEMETRY MATCHES "^[01]$")
-    message(FATAL_ERROR "VMOJI_TELEMETRY must be 0 or 1")
-endif()
+foreach(flag VMOJI_USB VMOJI_TELEMETRY)
+    if(NOT DEFINED ${flag})
+        file(STRINGS MAGIC_FLAGS.h link_flag REGEX "^#define +${flag} +")
+        string(REGEX MATCH "^#define +${flag} +([01]) *($|//|/[*])" match "${link_flag}")
+        set(${flag} "${CMAKE_MATCH_1}")
+    endif()
+    if(NOT "${${flag}}" MATCHES "^[01]$")
+        message(FATAL_ERROR "${flag} must be 0 or 1")
+    endif()
+endforeach()
 if(VMOJI_TELEMETRY)
     list(APPEND VMOJI_SOURCES
         link/host_link.c
@@ -76,7 +78,7 @@ if(VMOJI_TELEMETRY)
 endif()
 add_executable(vmoji ${VMOJI_SOURCES})
 # Optional -D overrides for separate bench and rotor build directories.
-foreach(flag VMOJI_TELEMETRY VMOJI_BOOT_MODE ROTATION_HAND_SPIN)
+foreach(flag VMOJI_USB VMOJI_TELEMETRY VMOJI_BOOT_MODE ROTATION_HAND_SPIN)
     if(DEFINED ${flag})
         target_compile_definitions(vmoji PRIVATE ${flag}=${${flag}})
     endif()
@@ -150,7 +152,7 @@ if (PICO_CYW43_SUPPORTED)
     target_link_libraries(vmoji pico_cyw43_arch_none)
 endif()
 
-pico_enable_stdio_usb(vmoji ${VMOJI_TELEMETRY})
+pico_enable_stdio_usb(vmoji ${VMOJI_USB})
 pico_enable_stdio_uart(vmoji 0)
 
 # The USB CDC write blocks while the host is not draining the endpoint. The SDK

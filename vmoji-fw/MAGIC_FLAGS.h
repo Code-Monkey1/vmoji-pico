@@ -28,9 +28,15 @@
 #define VMOJI_BOOT_MODE BOOT_L
 #endif
 
-/* 0 strips the entire host link, including commands (their replies are
- * telemetry), USB CDC and UART. Hold BOOTSEL to reflash. For a dashboard
- * session use 1 and BOOT_BENCH. Keep this a literal 0 or 1 for CMake. */
+/* USB CDC lets picotool reboot into BOOTSEL even without telemetry.
+ * Set to 0 to omit USB and hold BOOTSEL to reflash. Keep both switches
+ * literal 0 or 1 for CMake. */
+#ifndef VMOJI_USB
+#define VMOJI_USB 1
+#endif
+
+/* 0 strips commands (their replies are telemetry), telemetry and UART.
+ * For a dashboard session use 1 and BOOT_BENCH. */
 #ifndef VMOJI_TELEMETRY
 #define VMOJI_TELEMETRY 0
 #endif

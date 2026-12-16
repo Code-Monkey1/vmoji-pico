@@ -14,8 +14,8 @@ Usage: vmoji-fw/scripts/flash.sh [-h|--help]
 
 Loads $UF2_SHOWN onto a Pico connected over USB, then runs it.
 Stop the rotor and isolate RX power before connecting USB (docs/bring-up.md).
-Picotool can reboot a running telemetry build automatically.
-If telemetry is off or the board is blank or crashed, hold BOOTSEL while plugging it in.
+Picotool can reboot a running USB-enabled build automatically.
+If USB is disabled or the board is blank or crashed, hold BOOTSEL while plugging it in.
 
 picotool is looked up in this order: \$PICOTOOL, PATH, then $PICOTOOL_INSTALLED
 (built by setup-sdk.sh, or installed by the Pico VS Code extension). The first one with USB
@@ -59,7 +59,7 @@ flash_failed() {
 Flashing failed. Common causes:
   - No board found: check the USB cable (a data cable, not charge-only).
   - Permission denied: install the udev rule (docs/getting-started.md).
-  - Telemetry off or board not responding: hold BOOTSEL while plugging it in, then re-run,
+  - USB disabled or board not responding: hold BOOTSEL while plugging it in, then re-run,
     or copy $UF2_SHOWN onto the RPI-RP2 drive that appears.
 EOF
     exit 1

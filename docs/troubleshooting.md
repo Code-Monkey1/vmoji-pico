@@ -14,7 +14,7 @@ Run `vmoji-fw/scripts/setup-sdk.sh`, which builds one
 **Flashing fails: no device found, or permission denied**
 - Use a data USB cable; some cables only charge.
 - Install the udev rule from [Getting started](getting-started.md#6-access-to-the-board-over-usb).
-- With `VMOJI_TELEMETRY` off, or a blank or crashed board, hold BOOTSEL while plugging it in,
+- With `VMOJI_USB` off, or a blank or crashed board, hold BOOTSEL while plugging it in,
   then flash again (or copy the UF2 onto the `RPI-RP2` drive).
 
 **CMake complains about the generator or the cache**
@@ -32,7 +32,7 @@ reopen the project.
 **The desktop says it can't find or mount `RPI-RP2`**
 Harmless. A board in BOOTSEL by button appears as a drive of that name, and the drive goes away when
 it reboots, which can happen before the desktop finishes opening it. `flash.sh` doesn't show the
-drive on a running telemetry build that reboots remotely.
+drive on a running USB-enabled build that reboots remotely.
 
 ## Serial link and dashboard
 
