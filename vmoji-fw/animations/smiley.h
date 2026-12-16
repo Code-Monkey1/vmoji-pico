@@ -17,6 +17,10 @@
 _Static_assert(ANGULAR_SLICES == 48 && NB_COL == 8 && NB_ROW == 8,
                "smiley.h was generated for 48 slices of 8x8: regenerate the animations (docs/animations.md)");
 
+_Static_assert(GEOMETRY_SPIN_CCW == 0 &&
+               VMOJI_WEIGHTS_MATCH(7, 5, 3, 1, 1, 3, 5, 7),
+               "smiley.h: spin direction or column weights changed, regenerate");
+
 static const uint8_t anim_smiley_frames[96][384] = {
     { // frame 0
         0x00, 0x00, 0xa9, 0x85, 0x85, 0xa9, 0x42, 0x3c, 0x00, 0x00, 0x00, 0x85, 0x85, 0x00, 0x00, 0x00,

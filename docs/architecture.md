@@ -82,13 +82,20 @@ the [`M` command](commands.md) to switch modes.
 3. Read commands from USB and UART if enabled.
 4. Let [auto-show](animations.md) respond to spin-up or stopping if enabled.
 5. Send telemetry if enabled.
-6. Kick the watchdog.
+6. Feed the watchdog only when core 1 has advanced its heartbeat. A timed FIFO
+   wait keeps the heartbeat running while idle. A stall on either core lets
+   `WATCHDOG_TIMEOUT_MS` expire.
 
 **Core 1** only scans in pov/sim mode. It waits for core 0 to signal a new turn, then plays
 that turn's list of GPIO masks, each at its scheduled time on the microsecond timer. The
 schedule starts from the index edge's timestamp, captured in the interrupt, so neither
 command handling nor a bake on core 0 can shift the image: if core 1 hears about a turn late,
 it skips the steps already past.
+
+Core 0 keeps at most two START commands outstanding. Each has a separate edge
+timestamp and period, selected by generation parity. Only core 1 releases a
+generation after finishing or skipping its scan. A failed FIFO push leaves
+the previous buffer protected until that release.
 
 ### The POV pipeline
 
@@ -110,8 +117,8 @@ flowchart LR
   from the index edge and the measured period.
 - **Rotation** ([`rotation_sync.h`](../vmoji-fw/rotation/rotation_sync.h)): the IR edge interrupt,
   a debounce that ignores contact noise ([`ir_debounce.h`](../vmoji-fw/rotation/ir_debounce.h)), and a
-  smoothed period estimate ([`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). With
-  no index pulse for a while, sync is declared lost and the display blanks.
+  smoothed period estimate ([`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). Production waits for consistent periods and rejects off-phase edges. With
+  no confirmed index pulse for a while, sync is declared lost and the display blanks.
 
 ### Talking to a host
 

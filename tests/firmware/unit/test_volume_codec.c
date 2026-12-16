@@ -60,6 +60,30 @@ int main(void)
         TEST_CHECK_EQ_U32(list.steps[base + i], expected);
     }
 
+    /* A different row per column exposes both a row flip and a timing slip. */
+    volume_clear(&one);
+    for (int c = 0; c < NB_COL; ++c) {
+        one.slice[0].voxel[c][c] = true;
+        one.slice[ANGULAR_SLICES / 2].voxel[c][NB_COL - 1 - c] = true;
+    }
+    for (int trim = -1; trim <= 1; ++trim) {
+        volume_codec_bake_plane(&one, &list, trim, 0);
+        int i = 0;
+        for (int c = 0; c < NB_COL; ++c) {
+            uint32_t rows = all_rows & ~(1u << kRows[c]);
+            for (int j = 0; j < volume_codec_col_weight(c); ++j, ++i) {
+                TEST_CHECK_EQ_U32(list.steps[i], rows | (1u << c));
+                TEST_CHECK_EQ_U32(list.steps[i + CODEC_STEPS_PER_REV / 2 + trim],
+                                  rows | (1u << (NB_COL - 1 - c)));
+            }
+        }
+        TEST_CHECK_EQ_U32(list.steps[CODEC_STEPS_PER_REV / 2 + trim - 1], list.blank);
+        TEST_CHECK_EQ_U32(list.steps[CODEC_STEPS_PER_REV / 2 + trim + i], list.blank);
+    }
+    volume_codec_bake_plane(&one, &list, 0, 1);
+    TEST_CHECK_EQ_U32(list.steps[CODEC_STEPS_PER_REV / 2 + w] & 255u, 1u << 5);
+    TEST_CHECK_EQ_U32(list.steps[CODEC_STEPS_PER_REV / 2 + CODEC_WEIGHT_SUM - 1], list.blank);
+
     bool pixels[8][8];
     memset(pixels, 0, sizeof(pixels));
     pixels[1][3] = true;

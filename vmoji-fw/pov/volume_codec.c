@@ -82,6 +82,42 @@ void volume_codec_bake(const VolumeFrame *frame, VolumeScanlist *out)
     }
 }
 
+void volume_codec_bake_plane(const VolumeFrame *frame, VolumeScanlist *out,
+                             int rear_trim_steps, unsigned inset)
+{
+    if (!ready) {
+        volume_codec_init();
+    }
+    out->pin_mask = pin_mask;
+    out->blank = blank_word;
+    for (int i = 0; i < CODEC_STEPS_PER_REV; ++i) {
+        out->steps[i] = blank_word;
+    }
+    if (rear_trim_steps < -CODEC_WEIGHT_SUM || rear_trim_steps > CODEC_WEIGHT_SUM ||
+        inset > 1) {
+        return;
+    }
+    /* Reversing pixels alone puts the outermost pair at opposite ends
+     * of the slice. Reverse the rear scan order too, using front dwells. */
+    const int rear = CODEC_STEPS_PER_REV / 2 + rear_trim_steps;
+    int step = 0;
+    for (int col = 0; col < NB_COL; ++col) {
+        int opposite = NB_COL - 1 - col;
+        int target = opposite - (int)inset;
+        bool front[NB_ROW], back[NB_ROW];
+        for (int r = 0; r < NB_ROW; ++r) {
+            front[r] = frame->slice[0].voxel[r][col];
+            back[r] = frame->slice[ANGULAR_SLICES / 2].voxel[r][opposite];
+        }
+        uint32_t first = encode_column(front, col);
+        uint32_t second = inset && target < NB_COL / 2 ? blank_word : encode_column(back, target);
+        for (int w = 0; w < kColWeight[col]; ++w, ++step) {
+            out->steps[step] = first;
+            out->steps[rear + step] = second;
+        }
+    }
+}
+
 void volume_codec_bake_static_rows(const bool pixels[NB_ROW][NB_COL],
                                    uint32_t out_rows[NB_ROW],
                                    uint32_t *blank,

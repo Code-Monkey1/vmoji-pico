@@ -3,7 +3,9 @@
 The assembled display powers up, spins, detects the IR beam and has shown the L while
 spinning. The first test showed two copies on the right and none from behind.
 After the pulse filter change, the extra image disappeared and both views showed a
-clear L on the left. The new mirrored rear pass still needs a spin test.
+clear L on the left. The mirrored pass then showed an angular and radial offset,
+and the L occasionally switched sides. The revised timing and lock filter below
+still need a spin test.
 Brightness is uneven and the LED resistor work is pending.
 No over-current issue was reported in the initial checks.
 
@@ -32,14 +34,30 @@ path back into the receiver. Disabling telemetry cannot isolate that path. See t
 | `BOOT_CALIB` | Check direction and spacing against the [calibration table](animations.md#first-time-on-the-real-display). |
 | `BOOT_PLAYLIST` | After the LED resistor work, check that the show advances and wraps. Manual test patterns stay out of the loop. |
 
-All four start in real POV, so a stationary display can be dark. Each accepted IR edge
-starts one scan. Without pulses the scan ends and the LEDs go dark. The playlist clock
+All four start in real POV, so a stationary display can be dark. After startup or
+loss of sync the motor must produce `ROT_EST_LOCK_INTERVALS` consistent intervals
+before the first scan. Each confirmed IR index then starts one scan. Without pulses the scan ends and the LEDs go dark. The playlist clock
 continues while stopped. No command or auto-show lock is required.
 
 The LEDs face one way. The L and index bar each use two slices half a turn apart,
 one per viewing side. Half a turn later the opposite column passes through each
 radius, so the firmware reverses the columns to keep the L in the same place.
-The letter can still fade when viewed edge-on.
+The rear scan now also reverses the order of column dwells. Each LED and its
+opposite partner light at matching times half a turn apart. The letter can
+still fade when viewed edge-on.
+
+Check at steady speed with both trims at zero first. Use the marker and stem
+as separate references. If both are still rotated by the same angle, adjust
+`POV_PLANE_REAR_TRIM_STEPS` in `MAGIC_FLAGS.h` for the L and index bar.
+Positive delays the rear pass in the direction of spin. Negative advances it.
+One step spans 360° divided by `CODEC_STEPS_PER_REV`. Rebuild and repeat the
+cable-free test after each change. Neither trim requires regeneration.
+
+If the rear stem is farther from the pivot, check that the spin axis bisects the
+two middle columns. For an offset of one LED pitch, try `POV_L_REAR_INSET_COLS`
+set to 1. This moves only the rear L inward and clips the foot at the axis.
+It cannot correct a height difference, tilt or a fractional pitch offset.
+Check the mount if the marker and foot differ in height between views.
 
 Two nearby copies **from the same viewpoint** are a different issue. Check
 `BOOT_INDEX_BAR` too. If only the alignment between the front and back looks
@@ -47,7 +65,11 @@ wrong, check the matrix centring and the [calibration still](animations.md#first
 Check for multiple beam crossings or an unstable trigger position. The production
 filter rejects edges closer than `ROT_EST_MIN_PERIOD_US` and, once a turn has been
 measured, within `ROT_EST_GUARD_SIXTEENTHS` sixteenths of the last accepted index.
-A rejected edge leaves the scan and its timing reference alone.
+Once locked, the index must also be within `ROT_EST_PHASE_SIXTEENTHS`
+sixteenths of a turn of a predicted whole revolution. A rejected edge leaves the
+scan and its timing reference alone. If the L still swaps sides, check for two
+beam crossings per turn. Two evenly spaced pulses on every turn from startup
+are indistinguishable from a rotor spinning twice as fast with a single index.
 
 ## Optional USB bench checks
 
@@ -102,8 +124,8 @@ If the board isn't `/dev/ttyACM0`, `.venv/bin/python app.py --list-ports` shows 
 The cable carries the data, so the rotor can't spin at speed during these steps. You make the
 index pulses by hand instead, and watch the *Flags* and *Rotor speed* readouts in the dashboard.
 
-Hand pulses are irregular. Production firmware filters early repeats and only adopts a
-large speed change after `ROT_EST_OUTLIERS_TO_ADOPT` consecutive outliers (see
+Hand pulses are irregular. Production firmware filters early repeats, rejects
+off-phase pulses and reacquires after a sustained loss of sync (see
 [`rotation_estimator.h`](../vmoji-fw/rotation/rotation_estimator.h)). For this section build with
 `ROTATION_HAND_SPIN` set to 1 (in [`MAGIC_FLAGS.h`](../vmoji-fw/MAGIC_FLAGS.h), or
 `-DROTATION_HAND_SPIN=1`), and set it back to 0 before spinning the rotor for real. Auto-show

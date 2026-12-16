@@ -47,6 +47,11 @@ uint8_t volume_codec_col_weight(int col);
 /** Bake one volume frame into a fixed-rate step list. */
 void volume_codec_bake(const VolumeFrame *frame, VolumeScanlist *out);
 
+/** Bake a two-sided plane at zero and half a turn. Match opposite columns
+ * in time. Inset is only for the L on the negative side of the axis. */
+void volume_codec_bake_plane(const VolumeFrame *frame, VolumeScanlist *out,
+                             int rear_trim_steps, unsigned inset);
+
 /** Encode a single static 8x8 framebuffer as 8 row-mux masks (for static mode). */
 void volume_codec_bake_static_rows(const bool pixels[NB_ROW][NB_COL],
                                    uint32_t out_rows[NB_ROW],

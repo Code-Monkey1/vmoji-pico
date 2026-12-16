@@ -184,7 +184,7 @@ def cmd_text(args: argparse.Namespace) -> int:
             angle = args.angle + i * turn
             ch = font.glyph(args.text[i // per])
             frames.append(render(ch, g, angle, top_row=1))
-    anim = Animation(args.name, np.stack(frames), args.frame_ms)
+    anim = Animation(args.name, np.stack(frames), args.frame_ms, geometry=g)
     path = animfile.write(anim, args.out or ANIM_DIR / f"{args.name}.h",
                           "python -m voxelgen " + " ".join(sys.argv[1:]))
     print(lint.summary(anim), "->", path)
@@ -208,7 +208,7 @@ def cmd_mesh(args: argparse.Namespace) -> int:
         frames.append(shell(f) if args.shell else f)
         print(f"\rframe {i + 1}/{n}", end="", file=sys.stderr)
     print(file=sys.stderr)
-    anim = Animation(args.name, np.stack(frames), frame_ms)
+    anim = Animation(args.name, np.stack(frames), frame_ms, geometry=g)
     path = animfile.write(anim, args.out or ANIM_DIR / f"{args.name}.h",
                           "python -m voxelgen " + " ".join(sys.argv[1:]))
     print(lint.summary(anim), "->", path)

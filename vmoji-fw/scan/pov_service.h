@@ -37,8 +37,8 @@ typedef struct {
 typedef struct {
     void (*copy)(void *dst, const void *src, size_t n);
     void (*blank)(void);
-    /** Hand a revolution to core 1; the list must outlive the revolution. */
-    void (*signal_start)(const PovScanStart *start);
+    /** Hand a revolution to core 1; false if dropped. The list must outlive an accepted revolution. */
+    bool (*signal_start)(const PovScanStart *start);
     void (*signal_stop)(void);
     void (*sync_reset)(void);
     void (*sync_set_sim)(bool enabled);

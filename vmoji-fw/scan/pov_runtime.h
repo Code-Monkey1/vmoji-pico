@@ -18,6 +18,7 @@ void pov_runtime_init(void);
 
 /** Launch core 1 scanner loop. Call once after init. */
 void pov_runtime_start_core1(void);
+bool pov_runtime_scanner_progressed(void);
 
 void pov_runtime_set_mode(AppMode mode);
 AppMode pov_runtime_mode(void);

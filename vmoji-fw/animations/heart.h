@@ -17,6 +17,10 @@
 _Static_assert(ANGULAR_SLICES == 48 && NB_COL == 8 && NB_ROW == 8,
                "heart.h was generated for 48 slices of 8x8: regenerate the animations (docs/animations.md)");
 
+_Static_assert(GEOMETRY_SPIN_CCW == 0 &&
+               VMOJI_WEIGHTS_MATCH(7, 5, 3, 1, 1, 3, 5, 7),
+               "heart.h: spin direction or column weights changed, regenerate");
+
 static const uint8_t anim_heart_frames[100][384] = {
     { // frame 0
         0x00, 0x00, 0x3c, 0x7e, 0x7e, 0x3c, 0x00, 0x00, 0x00, 0x00, 0x7c, 0x7e, 0x7e, 0x7c, 0x00, 0x00,

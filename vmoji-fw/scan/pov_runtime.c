@@ -20,8 +20,7 @@ static PovService g_svc;
 static AnimClip g_clips[POV_MAX_CLIPS];
 static uint8_t g_clip_count;
 static Autoshow g_autoshow;
-static volatile uint32_t g_core1_period_us = ROTATION_SIM_PERIOD_US;
-static volatile uint32_t g_core1_edge_us;
+static PovScanStart g_starts[2];
 static volatile bool g_core1_stop = true;
 static volatile bool g_display_active;
 
@@ -54,22 +53,21 @@ static void plat_blank(void)
     pio_scan_blank();
 }
 
-static void plat_signal_start(const PovScanStart *start)
+static bool plat_signal_start(const PovScanStart *start)
 {
+    /* Period and edge travel in shared memory. A single record let a newer
+     * START overwrite them mid-read. Generation parity now selects a protected
+     * record. Slot and generation still travel together in the FIFO word. */
     g_core1_stop = false;
-    /* Period and edge travel in shared variables: if a newer start overwrites
-     * them mid-read, the scan's timing is off for one turn, nothing worse. The
-     * slot and generation travel in the FIFO word itself (core1_cmd.h), so
-     * core 1 never scans one slot while reporting another. */
-    g_core1_period_us = start->period_us;
-    g_core1_edge_us = start->edge_us;
+    g_starts[start->gen & 1u] = *start;
     __dmb();
     if (!fifo_try_push(core1_start_word(start->slot, start->gen))) {
-        /* Core 1 will never see this revolution: count it as skipped, or
-         * core 0 would keep protecting a slot core 1 never received. */
-        pov_service_release_scan(&g_svc, start->gen);
+        /* Core 1 will never see this revolution. Skip it without advancing
+         * the generation or releasing a slot core 1 may still be reading. */
+        return false;
     }
     host_link_note_scan();
+    return true;
 }
 
 static void plat_signal_stop(void)
@@ -133,10 +131,25 @@ static bool core1_abort_check(void)
     return core1_should_abort(g_core1_stop, multicore_fifo_rvalid());
 }
 
+/* One writer per counter. Allow the longest scan plus an idle wait. */
+_Static_assert(WATCHDOG_TIMEOUT_MS * 1000u > ROT_EST_MAX_PERIOD_US + CORE1_IDLE_POLL_US,
+               "Watchdog must allow one slow turn and an idle wait");
+static volatile uint32_t g_heartbeat;
+
+bool pov_runtime_scanner_progressed(void)
+{
+    static uint32_t seen;
+    return core1_progressed(&seen, g_heartbeat);
+}
+
 static void core1_entry(void)
 {
     while (true) {
-        uint32_t word = multicore_fifo_pop_blocking();
+        ++g_heartbeat;
+        uint32_t word;
+        if (!multicore_fifo_pop_timeout_us(CORE1_IDLE_POLL_US, &word)) {
+            continue; /* Stopped rotor or static mode: still alive. */
+        }
         uint32_t cmd = core1_word_cmd(word);
         uint32_t gen = core1_word_gen(word);
 
@@ -156,8 +169,9 @@ static void core1_entry(void)
             continue;
         }
 
-        uint32_t period_us = g_core1_period_us;
-        uint32_t edge_us = g_core1_edge_us;
+        __dmb();
+        uint32_t period_us = g_starts[gen & 1u].period_us;
+        uint32_t edge_us = g_starts[gen & 1u].edge_us;
         const VolumeScanlist *list = pov_service_list(&g_svc, core1_word_slot(word));
         if (list == NULL || period_us == 0) {
             pov_service_release_scan(&g_svc, gen);
@@ -206,7 +220,6 @@ void pov_runtime_init(void)
         autoshow_init(&g_autoshow, VMOJI_BOOT_MODE == BOOT_BENCH &&
                                     AUTOSHOW_AT_BOOT && !ROTATION_HAND_SPIN);
     }
-    g_core1_period_us = ROTATION_SIM_PERIOD_US;
     g_core1_stop = true;
     g_display_active = false;
 }

@@ -7,7 +7,7 @@
 // After changing ANGULAR_SLICES, GEOMETRY_SPIN_CCW or VMOJI_COL_WEIGHTS,
 // regenerate the animations (tools/voxelgen reads them from here, see
 // docs/animations.md); the build refuses animations made for another slice
-// count.
+// count, spin direction or column dwell sequence.
 
 #ifndef VMOJI_MAGIC_FLAGS_H
 #define VMOJI_MAGIC_FLAGS_H
@@ -17,7 +17,7 @@
 // ---------------------------------------------------------------------------
 
 /* Pick one boot screen. All POV choices use the real IR index, start without
- * a host and stay in POV when the rotor stops (dark until the next pulse).
+ * a host and stay in POV when the rotor stops (dark until lock returns).
  * Use BOOT_PLAYLIST for the show, BOOT_L to check for a doubled image. */
 #define BOOT_BENCH     0  // Static demo, optional auto-show
 #define BOOT_L         1  // Left-hand L, one slice per face
@@ -86,6 +86,17 @@
 #define GEOMETRY_SPIN_CCW 0
 #endif
 
+/* Built-in L and index bar only. Positive moves the rear pass later in
+ * the turn, negative earlier. Units are mux steps, up to one slice. */
+#ifndef POV_PLANE_REAR_TRIM_STEPS
+#define POV_PLANE_REAR_TRIM_STEPS 0
+#endif
+/* L only. Set to 1 to move the rear pass one LED towards the pivot,
+ * clipping the innermost foot pixel. Leave zero for a centred matrix. */
+#ifndef POV_L_REAR_INSET_COLS
+#define POV_L_REAR_INSET_COLS 0
+#endif
+
 /**
  * Mitxela-style relative on-time per column index 0..7 (outer brighter /
  * longer), in scan order inside a slice: eight whole numbers, no braces. One
@@ -119,6 +130,23 @@
 // 4. Rotation tracking (rotation/rotation_estimator.h, rotation/ir_debounce.h)
 // ---------------------------------------------------------------------------
 
+/* Generous next to a ~3 ms scan: long enough that a slow interval is never
+ * mistaken for a hang, short enough that a real lockup recovers on its own. */
+#ifndef WATCHDOG_TIMEOUT_MS
+#define WATCHDOG_TIMEOUT_MS 2000
+#endif
+
+/* Core 1 also checks in while waiting for an index. */
+#ifndef CORE1_IDLE_POLL_US
+#define CORE1_IDLE_POLL_US 50000u
+#endif
+
+/* One stray pulse can split a turn into two equal halves. Require a
+ * further interval before trusting that speed. */
+#ifndef ROT_EST_LOCK_INTERVALS
+#define ROT_EST_LOCK_INTERVALS 3u
+#endif
+
 /** Default: ignore edges within 500 µs of the last accepted edge. */
 #ifndef IR_REFRACTORY_US
 #define IR_REFRACTORY_US 500u
@@ -128,6 +156,12 @@
  * turn (in sixteenths). ROT_EST_MIN_PERIOD_US also applies during startup. */
 #ifndef ROT_EST_GUARD_SIXTEENTHS
 #define ROT_EST_GUARD_SIXTEENTHS 2u
+#endif
+
+/* Allowed period jitter during acquisition and phase error after lock.
+ * A half-turn reflection must never start the reverse pass. */
+#ifndef ROT_EST_PHASE_SIXTEENTHS
+#define ROT_EST_PHASE_SIXTEENTHS 2u
 #endif
 
 /* Bring-up averaging: 3/4 old, 1/4 new. */

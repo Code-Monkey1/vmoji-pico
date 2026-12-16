@@ -43,6 +43,14 @@ static inline uint32_t core1_word_gen(uint32_t word)
     return word >> 3;
 }
 
+/* Consume each heartbeat once. Unsigned wrap is another change. */
+static inline bool core1_progressed(uint32_t *seen, uint32_t heartbeat)
+{
+    if (*seen == heartbeat) return false;
+    *seen = heartbeat;
+    return true;
+}
+
 /** Abort the in-progress revolution if stop was requested or a new cmd is queued. */
 static inline bool core1_should_abort(bool stop_flag, bool fifo_pending)
 {

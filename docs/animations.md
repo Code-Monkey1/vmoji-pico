@@ -229,8 +229,11 @@ The firmware side is covered by host tests: `test_animation` (sanity check, deco
 which compiles the real playlist and decodes every frame. That last one is where the
 generator and the firmware meet.
 
-If you change `ANGULAR_SLICES`, regenerate the animations: the build stops with a message
-naming each header made for another slice count.
+After changing `ANGULAR_SLICES`, `GEOMETRY_SPIN_CCW` or `VMOJI_COL_WEIGHTS`,
+regenerate the animations. Both the playlist check and firmware compilation flag
+stale headers, including reordered weights with the same sum. Generated scenes
+already sample column timing. The reversed rear scan order and trims apply only
+to the built-in L and index bar.
 
 ## The animation files
 
@@ -239,7 +242,7 @@ Each animation is an ordinary C header, `vmoji-fw/animations/<name>.h`, written 
 
 - a comment: the name and title, frame count and duration, geometry, whether it is manual
   only, and the command that made it;
-- a `_Static_assert` that the firmware has the slice count and matrix it was made for;
+- compile-time checks for the slice count, matrix size, spin direction and ordered dwell weights,
 - `anim_<name>_frames`, a `static const uint8_t` array, one row per frame: one byte per
   (slice, column), slice-major, bit z = height z (0 at the bottom), slices in scene order;
 - `anim_<name>`, an `AnimClip` ([`animation.h`](../vmoji-fw/anim/animation.h)) with the name,

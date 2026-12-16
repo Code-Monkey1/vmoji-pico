@@ -17,14 +17,16 @@ static void fake_blank(void)
     g_st->blank_count++;
 }
 
-static void fake_signal_start(const PovScanStart *start)
+static bool fake_signal_start(const PovScanStart *start)
 {
+    if (g_st->drop_start) return false;
     g_st->start_count++;
     g_st->last_period_us = start->period_us;
     g_st->last_edge_us = start->edge_us;
     g_st->last_list = start->list;
     g_st->last_slot = start->slot;
     g_st->last_gen = start->gen;
+    return true;
 }
 
 static void fake_signal_stop(void)
@@ -64,7 +66,7 @@ static bool fake_sync_take_rev(RotationSnapshot *out)
             return false;
         }
         g_st->edge_pending = false;
-        if (!rotation_estimator_note_edge(&g_st->est, g_st->edge_us)) {
+        if (!rotation_estimator_accept_index(&g_st->est, g_st->edge_us)) {
             return false;
         }
         g_st->sync_lost_pending = false;

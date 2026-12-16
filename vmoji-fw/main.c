@@ -20,10 +20,6 @@
 #include "rotation_sync.h"
 #include "app_mode.h"
 
-/* Generous next to a ~3 ms scan: long enough that a slow interval is never
- * mistaken for a hang, short enough that a real lockup recovers on its own. */
-#define WATCHDOG_TIMEOUT_MS 2000
-
 /* On the bench, what the matrix plays from power-up until the host sends a display command:
  * VMOJI_BOOT_DEMO in MAGIC_FLAGS.h. */
 static const BootDemoId kBootDemo = VMOJI_BOOT_DEMO;
@@ -79,6 +75,8 @@ int main(void)
         } else {
             pov_runtime_service();
         }
-        watchdog_update();
+        if (pov_runtime_scanner_progressed()) {
+            watchdog_update();
+        }
     }
 }

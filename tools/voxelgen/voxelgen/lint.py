@@ -63,6 +63,9 @@ def lint(anim: Animation, geometry: DisplayGeometry) -> list[Finding]:
         error(f"shape {anim.frames.shape[1:]} (slices, cols, rows) does not match the "
               f"firmware's {(geometry.slices, geometry.cols, geometry.rows)}")
         return found
+    if (anim.geometry is None or anim.geometry.spin_ccw != geometry.spin_ccw
+            or anim.geometry.col_weights != geometry.col_weights):
+        error("stale or missing spin direction / column weights: regenerate the animation")
     if anim.frame_ms < MIN_FRAME_MS:
         warn(f"frame_ms {anim.frame_ms} is under {MIN_FRAME_MS}: frames will be skipped")
 

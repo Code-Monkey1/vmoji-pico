@@ -169,5 +169,52 @@ int main(void)
     rotation_estimator_note_edge(&quick, 1000000ull + 20000ull);
     TEST_CHECK(rotation_estimator_check_loss(&quick, 1020000ull + ROT_EST_LOSS_MIN_US + 1ull));
 
+    /* At 250 RPM a 15-degree echo looks like a valid 6000 RPM turn. */
+    RotationEstimator ir;
+    rotation_estimator_init(&ir, ROTATION_SIM_PERIOD_US);
+    uint64_t index = 1000000;
+    for (int turn = 0; turn < 8; ++turn, index += 240000) {
+        TEST_CHECK(!rotation_estimator_check_loss(&ir, index - 1));
+        TEST_CHECK(rotation_estimator_accept_index(&ir, index) == (turn >= 3));
+        TEST_CHECK(!rotation_estimator_accept_index(&ir, index + 10000));
+        if (turn >= 3) {
+            TEST_CHECK(!rotation_estimator_accept_index(&ir, index + 120000));
+            TEST_CHECK_EQ_U32(rotation_estimator_rpm(&ir), 250);
+        }
+    }
+    TEST_CHECK_EQ_U32(ir.rev_count, 5);
+    /* Miss a turn, then stop and reacquire at a different speed. */
+    index += 240000;
+    TEST_CHECK(rotation_estimator_accept_index(&ir, index));
+    TEST_CHECK_EQ_U32(ir.period_us, 240000);
+    index += rotation_estimator_loss_timeout_us(&ir) + 1;
+    TEST_CHECK(rotation_estimator_check_loss(&ir, index));
+    TEST_CHECK(!rotation_estimator_accept_index(&ir, index));
+    TEST_CHECK(!rotation_estimator_accept_index(&ir, index + 40000));
+    TEST_CHECK(!rotation_estimator_accept_index(&ir, index + 80000));
+    TEST_CHECK(rotation_estimator_accept_index(&ir, index + 120000));
+    TEST_CHECK_EQ_U32(ir.period_us, 40000);
+
+    /* One half-turn reflection during acquisition must not double the RPM. */
+    rotation_estimator_reset(&ir, ROTATION_SIM_PERIOD_US);
+    for (int i = 0; i <= 8; ++i) {
+        if (i == 1 || i % 2 == 0) {
+            TEST_CHECK(rotation_estimator_accept_index(&ir, 1000000 + i * 20000) == (i == 8));
+        }
+    }
+    TEST_CHECK_EQ_U32(ir.period_us, 40000);
+
+    /* A missed turn near the speed limit must not move the anchor if
+     * the inferred period is too short. */
+    rotation_estimator_reset(&ir, ROTATION_SIM_PERIOD_US);
+    for (int i = 0; i <= 3; ++i) {
+        rotation_estimator_accept_index(&ir, 1000000 + i * ROT_EST_MIN_PERIOD_US);
+    }
+    uint64_t anchor = ir.last_edge_us;
+    TEST_CHECK(ir.seeded);
+    TEST_CHECK(!rotation_estimator_accept_index(&ir, anchor + 2 * ROT_EST_MIN_PERIOD_US - 2));
+    TEST_CHECK(ir.last_edge_us == anchor);
+    TEST_CHECK(rotation_estimator_accept_index(&ir, anchor + 2 * ROT_EST_MIN_PERIOD_US));
+
     return test_finish("rotation_estimator");
 }

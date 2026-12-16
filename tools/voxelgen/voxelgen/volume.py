@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .geometry import DisplayGeometry
+from .geometry import DisplayGeometry, default_geometry
 
 #: Longest animation name: it becomes a file name and C symbols (animfile.NAME_RE).
 NAME_MAX = 15
@@ -38,6 +38,8 @@ class Animation:
     title: str = field(default="", compare=False)
     #: Only played on request (`A <name>`), not by the firmware's auto playlist.
     manual: bool = False
+    # Record the timing used for sampling, even if firmware flags change before export.
+    geometry: DisplayGeometry | None = field(default_factory=default_geometry, compare=False)
 
     def __post_init__(self) -> None:
         self.frames = np.asarray(self.frames, dtype=bool)

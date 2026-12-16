@@ -82,6 +82,11 @@ thresholds and the playlist slot. Each entry says what it does; any of them can 
 with a compiler definition. The animation generator reads the geometry from there
 too, so after changing it, regenerate the animations ([Animations](animations.md)).
 
+The [spin test](bring-up.md#spin-test-without-a-cable) covers
+`ROT_EST_LOCK_INTERVALS`, `ROT_EST_PHASE_SIXTEENTHS` and the built-in plane trims.
+Core 1 checks in every `CORE1_IDLE_POLL_US` while idle and between scans while
+running. Keep `WATCHDOG_TIMEOUT_MS` longer than the slowest scan plus an idle wait.
+
 ## Code map
 
 Sources live in one folder per area under [`vmoji-fw/`](../vmoji-fw); every folder is on the

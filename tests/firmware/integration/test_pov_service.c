@@ -40,22 +40,43 @@ static void test_repeat_edges(uint32_t period_us)
         fake_time_set(t);
         fake_platform_push_edge(&st, t);
         pov_service_service(&svc);
-        TEST_CHECK_EQ_INT(st.start_count, turn + 1);
-        TEST_CHECK_EQ_U32(st.last_edge_us, t);
-        if (turn > 0) {
+        TEST_CHECK_EQ_INT(st.start_count, turn < 3 ? 0 : turn - 2);
+        if (turn >= 3) {
+            TEST_CHECK_EQ_U32(st.last_edge_us, t);
             TEST_CHECK_EQ_U32(st.last_period_us, period_us);
         }
-        if (turn > 0 || period_us == 60000u) {
+        {
             unsigned degrees = turn % 2 ? 10 : 15;
             fake_time_set(t + period_us * degrees / 360u);
             fake_platform_push_edge(&st, fake_time_now_us());
             pov_service_service(&svc);
-            TEST_CHECK_EQ_INT(st.start_count, turn + 1);
-            TEST_CHECK_EQ_U32(st.est.rev_count, turn + 1);
-            TEST_CHECK_EQ_U32(st.est.last_edge_us, t);
+            TEST_CHECK_EQ_INT(st.start_count, turn < 3 ? 0 : turn - 2);
+            TEST_CHECK_EQ_U32(st.est.rev_count, st.start_count);
+            if (turn >= 3) {
+                TEST_CHECK_EQ_U32(st.est.last_edge_us, t);
+                fake_time_set(t + period_us / 2);
+                fake_platform_push_edge(&st, fake_time_now_us());
+                pov_service_service(&svc);
+                TEST_CHECK_EQ_INT(st.start_count, turn - 2);
+                TEST_CHECK_EQ_U32(st.est.last_edge_us, t);
+            }
         }
         pov_service_release_scan(&svc, st.last_gen);
     }
+}
+
+static void acquire(FakePlatformState *st, PovService *svc)
+{
+    int starts = st->start_count;
+    for (int i = 0; i < 3; ++i) {
+        fake_platform_push_edge(st, fake_time_now_us());
+        pov_service_service(svc);
+        TEST_CHECK_EQ_INT(st->start_count, starts);
+        fake_time_advance(60000);
+    }
+    fake_platform_push_edge(st, fake_time_now_us());
+    pov_service_service(svc);
+    TEST_CHECK_EQ_INT(st->start_count, starts + 1);
 }
 
 int main(void)
@@ -88,20 +109,27 @@ int main(void)
     TEST_CHECK_EQ_U32(st.last_period_us, 60000u);
     TEST_CHECK(st.last_list != NULL);
     TEST_CHECK(scanlist_lit_steps(st.last_list) > 0);
+    /* The actual L stem must light the same rows exactly half a turn
+     * later on the opposite column, with any configured test trims. */
+    int stem = volume_codec_col_weight(0);
+    int rear = stem + CODEC_STEPS_PER_REV / 2 + POV_PLANE_REAR_TRIM_STEPS;
+    uint32_t front_word = st.last_list->steps[stem];
+    TEST_CHECK_EQ_U32(front_word & 255u, 1u << 1);
+    TEST_CHECK_EQ_U32(st.last_list->steps[rear],
+                      (front_word & st.last_list->blank) | (1u << (6 - POV_L_REAR_INSET_COLS)));
     pov_service_release_scan(&svc, st.last_gen);
 
     fake_platform_use_estimator(&st, true);
     fake_time_set(1000000ull);
     pov_service_set_mode(&svc, APP_MODE_POV);
 
-    fake_platform_push_edge(&st, 1000000ull);
-    pov_service_service(&svc);
+    acquire(&st, &svc);
     TEST_CHECK(pov_service_display_active(&svc));
     /* Core 1 schedules from the edge's own timestamp, not from "now". */
-    TEST_CHECK_EQ_U32(st.last_edge_us, 1000000u);
+    TEST_CHECK_EQ_U32(st.last_edge_us, 1180000u);
     pov_service_release_scan(&svc, st.last_gen);
 
-    fake_time_set(1000000ull + 60000ull);
+    fake_time_advance(60000);
     fake_platform_push_edge(&st, fake_time_now_us());
     pov_service_service(&svc);
     pov_service_release_scan(&svc, st.last_gen);
@@ -114,9 +142,8 @@ int main(void)
     TEST_CHECK(st.stop_count > stops_before);
     TEST_CHECK(!pov_service_display_active(&svc));
 
-    fake_platform_push_edge(&st, fake_time_now_us());
     int starts = st.start_count;
-    pov_service_service(&svc);
+    acquire(&st, &svc);
     TEST_CHECK(st.start_count > starts);
     TEST_CHECK(pov_service_display_active(&svc));
     pov_service_release_scan(&svc, st.last_gen);
@@ -127,8 +154,7 @@ int main(void)
     pov_service_service(&svc);
     TEST_CHECK(!pov_service_rotation(&svc).sync_ok);
 
-    fake_platform_push_edge(&st, fake_time_now_us());
-    pov_service_service(&svc);
+    acquire(&st, &svc);
     pov_service_release_scan(&svc, st.last_gen);
     TEST_CHECK(pov_service_rotation(&svc).sync_ok);
     pov_service_set_mode(&svc, APP_MODE_STATIC);

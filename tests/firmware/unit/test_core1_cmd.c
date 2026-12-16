@@ -24,5 +24,12 @@ int main(void)
     TEST_CHECK_EQ_U32(core1_word_gen(core1_start_word(0, CORE1_GEN_MASK + 1u)), 0u);
     TEST_CHECK_EQ_U32(core1_word_cmd(CORE1_CMD_STOP), CORE1_CMD_STOP);
 
+    uint32_t seen = 0;
+    TEST_CHECK(!core1_progressed(&seen, 0)); /* no check-in yet */
+    TEST_CHECK(core1_progressed(&seen, 1));  /* idle poll or finished scan */
+    TEST_CHECK(!core1_progressed(&seen, 1)); /* stalled scanner */
+    TEST_CHECK(core1_progressed(&seen, UINT32_MAX));
+    TEST_CHECK(core1_progressed(&seen, 0));
+
     return test_finish("core1_cmd");
 }

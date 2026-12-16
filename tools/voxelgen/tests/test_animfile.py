@@ -153,3 +153,16 @@ def test_fill_ratio():
     f = np.zeros((2, 12, 8, 8), dtype=bool)
     f[1] = True
     assert list(fill_ratio(f)) == [0.0, 1.0]
+
+
+def test_timing_round_trip_and_stale_headers(geom):
+    from voxelgen import lint
+
+    anim = Animation("test", np.ones((1, 48, 8, 8), bool), geometry=geom)
+    text = animfile.to_text(anim)
+    back = animfile.from_text(text)
+    assert back.geometry == geom
+    for stale in (geom.with_(spin_ccw=False), geom.with_(col_weights=(5, 7, 3, 1, 1, 3, 5, 7))):
+        assert any(f.level == "error" for f in lint.lint(back, stale))
+    legacy = animfile.from_text(text.replace("VMOJI_WEIGHTS_MATCH", "OLD"))
+    assert any(f.level == "error" for f in lint.lint(legacy, geom))

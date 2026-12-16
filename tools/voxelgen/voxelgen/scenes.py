@@ -163,7 +163,7 @@ class Spec:
     def build(self, geometry: DisplayGeometry) -> Animation:
         frames = np.stack([self.render(geometry, i) for i in range(self.frames)])
         return Animation(self.name, frames, self.frame_ms, self.loops, title=self.title,
-                         manual=self.manual)
+                         manual=self.manual, geometry=geometry)
 
 
 def from_field(make_field: Callable[[float], Field], quality: Quality = NORMAL,

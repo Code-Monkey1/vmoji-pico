@@ -38,7 +38,18 @@ static void bake_active_content(PovService *svc)
     } else {
         volumes_builtin_draw(svc->volume_id, frame);
     }
-    volume_codec_bake(frame, &g_bake_scratch);
+    if (!clip && (svc->volume_id == 1 || svc->volume_id == 2)) {
+        _Static_assert(ANGULAR_SLICES >= 4 && ANGULAR_SLICES % 2 == 0,
+                       "Two-sided planes need an exact half turn");
+        _Static_assert(POV_PLANE_REAR_TRIM_STEPS >= -CODEC_WEIGHT_SUM &&
+                       POV_PLANE_REAR_TRIM_STEPS <= CODEC_WEIGHT_SUM, "Rear trim exceeds one slice");
+        _Static_assert(POV_L_REAR_INSET_COLS == 0 || POV_L_REAR_INSET_COLS == 1,
+                       "L inset must be zero or one column");
+        volume_codec_bake_plane(frame, &g_bake_scratch, POV_PLANE_REAR_TRIM_STEPS,
+                                svc->volume_id == 1 ? POV_L_REAR_INSET_COLS : 0);
+    } else {
+        volume_codec_bake(frame, &g_bake_scratch);
+    }
 
     /* Never overwrite the slot core1 may still be scanning. */
     uint8_t slot;
@@ -226,19 +237,22 @@ void pov_service_service(PovService *svc)
      * microsecond of delay here is steps core 1 has to skip (it schedules from
      * the edge time). The new bake shows from the next revolution. */
     RotationSnapshot snap;
-    if (svc->plat->sync_take_rev(&snap)) {
-        svc->core_stop = false;
-        svc->display_active = true;
-        svc->busy_slot = svc->display_list;
-        svc->start_gen = (svc->start_gen + 1u) & CORE1_GEN_MASK;
+    /* At most two outstanding STARTs, each with its own timing record.
+     * A dropped command must never acknowledge another core's work. */
+    if (svc->plat->sync_take_rev(&snap) && older_revolutions_released(svc)) {
         PovScanStart start = {
             .period_us = snap.period_us,
             .edge_us = snap.edge_us,
-            .slot = svc->busy_slot,
-            .list = &svc->lists[svc->busy_slot],
-            .gen = svc->start_gen,
+            .slot = svc->display_list,
+            .list = &svc->lists[svc->display_list],
+            .gen = (svc->start_gen + 1u) & CORE1_GEN_MASK,
         };
-        svc->plat->signal_start(&start);
+        if (svc->plat->signal_start(&start)) {
+            svc->core_stop = false;
+            svc->display_active = true;
+            svc->busy_slot = start.slot;
+            svc->start_gen = start.gen;
+        }
     }
 
     /* A new animation frame is due: bake it (after the revolution start). */

@@ -9,9 +9,11 @@
 //
 // Two behaviours, chosen at build time by ROTATION_HAND_SPIN (MAGIC_FLAGS.h):
 //
-// * Production (0, the default): built for a motor. Very early repeat edges
-//   are discarded entirely, including for phase and revolution count. Of
-//   the remaining edges, a sample more than a quarter away from the estimate
+// * Production (0, the default): built for a motor. Require consistent
+//   intervals before publishing an index. Discard early repeats and edges
+//   outside a window around whole turns, including for phase and revolution
+//   count. Average missed turns over the gap. In the underlying period
+//   update a sample more than a quarter away from the estimate
 //   is a glitch (a missed or doubled IR pulse: a rotor can't change speed
 //   that much in one turn) and ignored for period estimation unless
 //   ROT_EST_OUTLIERS_TO_ADOPT of them come in a row, which means the estimate
@@ -40,6 +42,9 @@ extern "C" {
 /* ROTATION_HAND_SPIN and the ROT_EST_* limits live in MAGIC_FLAGS.h. */
 
 typedef struct {
+    uint64_t candidate_us; /* unconfirmed index, never published */
+    uint32_t candidate_period_us;
+    unsigned consistent_intervals;
     uint64_t last_edge_us;
     uint32_t period_us;
     uint32_t rev_count;
@@ -59,6 +64,9 @@ void rotation_estimator_reset(RotationEstimator *e, uint32_t default_period_us);
 
 void rotation_estimator_set_sim(RotationEstimator *e, bool sim,
                                uint32_t default_period_us);
+
+/** Raw IR/sim input. Only a confirmed index may start a scan. */
+bool rotation_estimator_accept_index(RotationEstimator *e, uint64_t now_us);
 
 /** Record an index edge at now_us. Updates EMA when the sample is in range.
  * False for a repeat edge: don't restart the scan or move the phase anchor. */

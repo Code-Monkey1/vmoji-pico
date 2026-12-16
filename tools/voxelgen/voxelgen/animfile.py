@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .geometry import DisplayGeometry
 from .volume import NAME_MAX, Animation, pack_frame, unpack_frame
 
 #: Animation names become C identifiers (anim_<name>) and file names.
@@ -53,6 +54,9 @@ def to_text(anim: Animation, source: str = "") -> str:
     frame_bytes = anim.slices * anim.cols
     secs = anim.duration_ms / 1000
     guard = f"VMOJI_ANIM_{name.upper()}_H"
+    if anim.geometry is None:
+        raise AnimFileError("unknown scan timing: regenerate from the source scene")
+    weights = ", ".join(map(str, anim.geometry.col_weights))
     lines = [
         f"// {name}: {anim.title or name}",
         "//",
@@ -76,6 +80,10 @@ def to_text(anim: Animation, source: str = "") -> str:
         f"NB_ROW == {anim.rows},",
         f'               "{name}.h was generated for {anim.slices} slices of '
         f'{anim.cols}x{anim.rows}: regenerate the animations (docs/animations.md)");',
+        "",
+        f"_Static_assert(GEOMETRY_SPIN_CCW == {int(anim.geometry.spin_ccw)} &&",
+        f"               VMOJI_WEIGHTS_MATCH({weights}),",
+        f'               "{name}.h: spin direction or column weights changed, regenerate");',
         "",
         f"static const uint8_t anim_{name}_frames[{n}][{frame_bytes}] = {{",
     ]
@@ -156,10 +164,18 @@ def from_text(text: str) -> Animation:
     frames = np.stack([unpack_frame(raw[i * frame_bytes:(i + 1) * frame_bytes],
                                     slices, cols, rows) for i in range(count)])
     title = _TITLE.search(text)
+    timing = re.search(r"GEOMETRY_SPIN_CCW == ([01]) &&\s+VMOJI_WEIGHTS_MATCH\(([0-9, ]+)\)",
+                       text)
+    geometry = None
+    if timing:
+        weights = tuple(map(int, timing[2].split(",")))
+        if len(weights) != cols:
+            raise AnimFileError("wrong number of column weights")
+        geometry = DisplayGeometry(slices, cols, rows, weights, bool(int(timing[1])))
     try:
         return Animation(name=name, frames=frames, frame_ms=frame_ms, loops=loops,
                          title=title.group(2) if title else "",
-                         manual=bool(flags & FLAG_MANUAL))
+                         manual=bool(flags & FLAG_MANUAL), geometry=geometry)
     except ValueError as exc:  # anything Animation refuses is a bad file here
         raise AnimFileError(str(exc)) from exc
 

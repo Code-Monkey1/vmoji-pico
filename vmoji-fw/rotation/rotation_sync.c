@@ -106,7 +106,7 @@ bool rotation_sync_take_rev(RotationSnapshot *out)
     g_irq_pending = false;
     restore_interrupts(ints);
 
-    if (!rotation_estimator_note_edge(&g_est, edge)) {
+    if (!rotation_estimator_accept_index(&g_est, edge)) {
         return false;
     }
     g_sync_lost_pending = false;

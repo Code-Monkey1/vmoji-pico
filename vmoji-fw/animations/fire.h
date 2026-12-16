@@ -17,6 +17,10 @@
 _Static_assert(ANGULAR_SLICES == 48 && NB_COL == 8 && NB_ROW == 8,
                "fire.h was generated for 48 slices of 8x8: regenerate the animations (docs/animations.md)");
 
+_Static_assert(GEOMETRY_SPIN_CCW == 0 &&
+               VMOJI_WEIGHTS_MATCH(7, 5, 3, 1, 1, 3, 5, 7),
+               "fire.h: spin direction or column weights changed, regenerate");
+
 static const uint8_t anim_fire_frames[80][384] = {
     { // frame 0
         0x03, 0x07, 0x0f, 0x2f, 0x2f, 0x0b, 0x03, 0x01, 0x00, 0x07, 0x07, 0x2f, 0x2f, 0x0b, 0x03, 0x01,

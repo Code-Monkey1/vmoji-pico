@@ -101,5 +101,26 @@ int main(void)
     TEST_CHECK(memcmp(&svc.lists[in_flight_old], &poison, sizeof(poison)) != 0);
     TEST_CHECK_EQ_U32(pov_service_display_list(&svc), in_flight_old);
 
+    /* A dropped START cannot free the preceding slot or consume a generation. */
+    uint32_t pending = st.last_gen;
+    uint8_t protected = svc.busy_slot;
+    memcpy(&svc.lists[protected], &poison, sizeof(poison));
+    st.drop_start = true;
+    fake_platform_push_rev(&st, &snap);
+    pov_service_request_rebake(&svc);
+    pov_service_service(&svc);
+    TEST_CHECK_EQ_U32(svc.start_gen, pending);
+    TEST_CHECK(pov_service_scan_busy(&svc));
+    TEST_CHECK(memcmp(&svc.lists[protected], &poison, sizeof(poison)) == 0);
+    st.drop_start = false;
+    fake_platform_push_rev(&st, &snap);
+    pov_service_service(&svc);
+    fake_platform_push_rev(&st, &snap); /* both timing records occupied */
+    pov_service_service(&svc);
+    TEST_CHECK_EQ_U32(svc.start_gen, pending + 1);
+    pov_service_release_scan(&svc, pending);
+    pov_service_release_scan(&svc, st.last_gen);
+    TEST_CHECK(!pov_service_scan_busy(&svc));
+
     return test_finish("busy_slot");
 }

@@ -16,6 +16,9 @@ void rotation_estimator_init(RotationEstimator *e, uint32_t default_period_us)
     e->rev_count = 0;
     e->sync_ok = false;
     e->sim = false;
+    e->candidate_us = 0;
+    e->candidate_period_us = 0;
+    e->consistent_intervals = 0;
     e->seeded = false;
     e->hand_spin = ROTATION_HAND_SPIN != 0;
     e->outliers = 0;
@@ -26,6 +29,9 @@ void rotation_estimator_reset(RotationEstimator *e, uint32_t default_period_us)
     e->last_edge_us = 0;
     e->period_us = default_period_us;
     e->sync_ok = false;
+    e->candidate_us = 0;
+    e->candidate_period_us = 0;
+    e->consistent_intervals = 0;
     e->seeded = false;
     e->outliers = 0;
     /* rev_count preserved across reset so hosts can see activity */
@@ -36,11 +42,90 @@ void rotation_estimator_set_sim(RotationEstimator *e, bool sim,
 {
     e->sim = sim;
     e->sync_ok = false;
+    e->candidate_us = 0;
+    e->candidate_period_us = 0;
+    e->consistent_intervals = 0;
     e->seeded = false;
     e->last_edge_us = 0;
     if (sim) {
         e->period_us = default_period_us;
     }
+}
+
+_Static_assert(ROT_EST_LOCK_INTERVALS >= 3, "A split turn can mimic two intervals");
+_Static_assert(ROT_EST_PHASE_SIXTEENTHS < 8, "Half-turn pulses must be rejected");
+
+/* Consistent intervals establish the phase. A short echo can itself
+ * be a plausible period at low RPM, so don't let it arm the loss timer.
+ * Keep the first edge of a close pair, including during acquisition. */
+static bool acquire_index(RotationEstimator *e, uint64_t now)
+{
+    uint64_t gap = now - e->candidate_us;
+    uint32_t previous = e->candidate_period_us;
+    if (!e->candidate_us || gap > ROT_EST_MAX_PERIOD_US) {
+        e->candidate_us = now;
+        e->candidate_period_us = 0;
+        e->consistent_intervals = 0;
+        return false;
+    }
+    if (gap < ROT_EST_MIN_PERIOD_US ||
+        gap < previous * ROT_EST_GUARD_SIXTEENTHS / 16u) {
+        return false;
+    }
+    uint32_t sample = (uint32_t)gap;
+    uint32_t diff = sample > previous ? sample - previous : previous - sample;
+    if (previous && diff <= previous * ROT_EST_PHASE_SIXTEENTHS / 16u) {
+        if (++e->consistent_intervals < ROT_EST_LOCK_INTERVALS) {
+            e->candidate_us = now;
+            e->candidate_period_us = sample;
+            return false;
+        }
+        e->last_edge_us = e->candidate_us;
+        e->candidate_us = 0;
+        e->candidate_period_us = 0;
+        e->consistent_intervals = 0;
+        return rotation_estimator_note_edge(e, now);
+    }
+    e->consistent_intervals = 1;
+    /* If the previous interval was an echo, combine the split turn. */
+    if (previous < sample * ROT_EST_GUARD_SIXTEENTHS / 16u &&
+        previous + sample <= ROT_EST_MAX_PERIOD_US) {
+        sample += previous;
+    }
+    e->candidate_us = now;
+    e->candidate_period_us = sample;
+    return false;
+}
+
+bool rotation_estimator_accept_index(RotationEstimator *e, uint64_t now)
+{
+    if (e->hand_spin || e->sim) {
+        return rotation_estimator_note_edge(e, now);
+    }
+    if (!e->seeded) {
+        return acquire_index(e, now);
+    }
+    uint64_t elapsed = now - e->last_edge_us;
+    if (elapsed > rotation_estimator_loss_timeout_us(e)) {
+        return false; /* let the loss poll blank and restart acquisition */
+    }
+    /* Accept a missed turn only near a whole multiple of the period.
+     * Never change the phase anchor on a reflection half a turn later. */
+    uint32_t p = e->period_us;
+    uint32_t turns = ((uint32_t)elapsed + p / 2u) / p;
+    uint32_t expected = turns * p;
+    uint32_t error = elapsed > expected ? elapsed - expected : expected - elapsed;
+    if (!turns || error > p * ROT_EST_PHASE_SIXTEENTHS / 16u) {
+        return false;
+    }
+    /* Validate before moving the anchor, including near either RPM limit. */
+    uint32_t sample = (uint32_t)elapsed / turns;
+    if (sample < ROT_EST_MIN_PERIOD_US || sample > ROT_EST_MAX_PERIOD_US) {
+        return false;
+    }
+    /* Don't adopt a multiple as the new period after repeated misses. */
+    e->last_edge_us = now - sample;
+    return rotation_estimator_note_edge(e, now);
 }
 
 bool rotation_estimator_note_edge(RotationEstimator *e, uint64_t now_us)

@@ -10,6 +10,7 @@
 typedef struct {
     int blank_count;
     int start_count;
+    bool drop_start;
     int stop_count;
     uint32_t last_period_us;
     uint32_t last_edge_us;
